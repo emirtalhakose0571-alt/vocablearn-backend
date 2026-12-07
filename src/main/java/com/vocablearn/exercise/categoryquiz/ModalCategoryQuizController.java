@@ -1,0 +1,30 @@
+package com.vocablearn.exercise.categoryquiz;
+
+import com.vocablearn.exercise.dto.ExerciseDto;
+import com.vocablearn.exercise.dto.ExerciseResultDto;
+import com.vocablearn.exercise.dto.ExerciseSubmissionDto;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/modals/category-quiz")
+@RequiredArgsConstructor
+public class ModalCategoryQuizController {
+
+	private final ModalCategoryQuizService modalCategoryQuizService;
+
+	@GetMapping
+	public ExerciseDto generate(@RequestParam(defaultValue = "10") int count) {
+		return modalCategoryQuizService.generate(count);
+	}
+
+	@PostMapping("/submit")
+	public ExerciseResultDto submit(@RequestBody ExerciseSubmissionDto submission) {
+		return modalCategoryQuizService.submit(submission);
+	}
+}

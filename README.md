@@ -2,8 +2,8 @@
 
 YDS/YÖKDİL odaklı İngilizce öğrenme platformunun Spring Boot backend'i.
 Seviyeli okuma parçaları, bağlaç (adverbial clause) ve modal konu anlatımları,
-bunlara bağlı quiz/alıştırma motoru, ilerleme takibi ve yapay zekâ destekli
-soru-cevap asistanı sunar.
+bunlara bağlı quiz/alıştırma motoru ve ilerleme takibi sunar. Dışarıdan hazır
+bir yapay zekâ API'si kullanılmaz; kişiselleştirme kendi algoritmalarımızla yapılır.
 
 İlgili frontend: [vocablearn-frontend](https://github.com/palavaryunusemre/vocablearn-frontend)
 
@@ -12,6 +12,7 @@ soru-cevap asistanı sunar.
 ## İçindekiler
 
 - [Teknoloji Yığını](#teknoloji-yığını)
+- [Modül Yapısı](#modül-yapısı)
 - [Docker ile Çalıştırma (önerilen)](#docker-ile-çalıştırma-önerilen)
 - [Lokal (Docker'sız) Çalıştırma](#lokal-dockersız-çalıştırma)
 - [Ortam Değişkenleri / Gizli Anahtarlar](#ortam-değişkenleri--gizli-anahtarlar)
@@ -29,9 +30,31 @@ soru-cevap asistanı sunar.
 | Framework | Spring Boot `4.1.0` (Java `17`) |
 | Veritabanı | PostgreSQL (Spring Data JPA / Hibernate), şema geçişleri Flyway (`V1`–`V7`) |
 | Kimlik doğrulama | Spring Security + JWT (`jjwt` `0.12.6`), HttpOnly çerez tabanlı stateless oturum |
-| Yapay zekâ | Spring AI, Groq'un OpenAI-uyumlu uç noktası (`/api/chat`) |
 | Alıştırma motoru | Tip bazlı Generator/Grader factory deseni (`MULTIPLE_CHOICE`, `FILL_BLANK`, `MATCHING`, `TYPING`) |
 | API dokümantasyonu | springdoc-openapi (`/swagger-ui.html`) |
+
+## Modül Yapısı
+
+Kod katmana göre değil **modüle göre** paketlenmiştir (`com.vocablearn.*`).
+Her modül kendi entity, repository, servis, controller ve DTO'larını içerir.
+
+| Paket | Aşama | İçerik | Bağımlı olabileceği |
+|---|---|---|---|
+| `core` | — | auth/JWT, kullanıcı, güvenlik, CORS, hata yönetimi, ortak `learning` tipleri (`Learnable`, `ExerciseType`) | — |
+| `content` | 1 | parçalar, kelimeler, bağlaçlar, modallar, çıkmış soru setleri + JSON seed | core |
+| `exercise` | 1 | soru üretme/puanlama motoru (`engine`), içerik bazlı servisler, `event.ExerciseAnsweredEvent` | core, content |
+| `analysis` | 2 | cevap olaylarını dinler (`MasteryUpdater`), ilerleme paneli; hata analizi ve zayıflık skorları buraya | core, content, exercise.event |
+| `adaptive` | 3 | (boş) ağırlıklı seçim, aralıklı tekrar, şablonla soru türetme | core, content, analysis |
+
+**Kurallar**
+
+- Bağımlılık yalnızca tablodaki yönde olur. `exercise`, `analysis`/`adaptive`'i hiç bilmez;
+  onlarla sadece `ExerciseAnsweredEvent` olayı üzerinden konuşur.
+- Modüller `application.yaml` içindeki `app.modules.<ad>.enabled` ile açılıp kapatılır
+  (`@AnalysisModule` örneğine bakın). Kapatılan modülün bean'leri hiç oluşturulmaz.
+- Yeni soru tipi: `exercise.engine` içine yeni `ExerciseGenerator` + `ExerciseGrader`, `ExerciseType`'a yeni değer.
+- Bir modülü tamamen çıkarmak: paketini, varsa tablolarını (yeni Flyway migration ile) ve frontend'deki
+  karşılığını silin.
 
 ## Docker ile Çalıştırma (önerilen)
 
@@ -46,7 +69,7 @@ vocablearn/
 
 ```bash
 cd backend
-cp .env.example .env   # .env içine gerçek GROQ_API_KEY'i yaz
+cp .env.example .env   # JWT_SECRET'i doldur
 docker compose up -d --build
 ```
 
@@ -87,7 +110,6 @@ Gereken anahtarlar:
 
 | Değişken | Amaç |
 |---|---|
-| `GROQ_API_KEY` | `/api/chat` yapay zekâ asistanı için Groq (OpenAI-uyumlu) API anahtarı |
 | `JWT_SECRET` | JWT imzalama anahtarı, en az 32 byte rastgele değer (`openssl rand -base64 48` ile üretilir). [setup.sh](scripts/setup.sh) boşsa otomatik üretir; `application.yaml`'daki `change-this-...` değeri yalnızca hiçbir yerden anahtar verilmediğinde devreye giren, üretimde **kullanılmaması gereken** bir geliştirme varsayılanıdır. |
 
 ## Veritabanı Yedeği
@@ -125,7 +147,7 @@ onu da restore eder:
 ```bash
 curl -fsSL https://raw.githubusercontent.com/palavaryunusemre/vocablearn-backend/main/scripts/setup.sh -o setup.sh
 chmod +x setup.sh
-./setup.sh <GROQ_API_KEY>      # GROQ_API_KEY opsiyonel argüman
+./setup.sh
 ```
 
 Script, `vocablearn-backend` ve `vocablearn-frontend` repolarını `./vocablearn/`
@@ -137,7 +159,7 @@ başlatır. Detaylar için [scripts/setup.sh](scripts/setup.sh).
 
 | Rol | Kapsam |
 |---|---|
-| `USER` | Parçaları okur, alıştırma/quiz çözer, ilerlemesini görür, chat asistanına soru sorar |
+| `USER` | Parçaları okur, alıştırma/quiz çözer, ilerlemesini görür |
 | `ADMIN` | `/api/admin/**` altındaki yönetimsel uçlara erişir |
 
 ## REST API
@@ -152,6 +174,5 @@ başlatır. Detaylar için [scripts/setup.sh](scripts/setup.sh).
 | Modallar | `/api/modals`, `/api/modals/category-quiz`, `/api/modals/translation-quiz` | |
 | Quiz setleri | `/api/quizzes` | Bağımsız sınav setleri |
 | İlerleme | `/api/progress/me` | Kelime/soru istatistikleri |
-| Chat | `/api/chat` | Yapay zekâ dilbilgisi asistanı (kimlik doğrulama gerektirir) |
 
 Tüm uçların tam listesi için backend ayaktayken `/swagger-ui.html`.

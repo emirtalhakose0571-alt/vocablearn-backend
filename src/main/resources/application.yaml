@@ -15,22 +15,17 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
-  ai:
-    # Groq, via its OpenAI-API-compatible endpoint. No RAG/vector-store/
-    # Ollama/embedding config -- the chatbot answers directly from the
-    # model's own knowledge (plus whatever quiz-question context the
-    # frontend sends inline), no retrieval step involved.
-    openai:
-      api-key: ${GROQ_API_KEY}
-      base-url: https://api.groq.com/openai/v1
-      chat:
-        options:
-          model: openai/gpt-oss-120b
 
 server:
   port: 8080
 
 app:
+  # Modül anahtarları: false yapılan modülün bean'leri hiç oluşturulmaz.
+  modules:
+    analysis:
+      enabled: true
+    adaptive:
+      enabled: false
   cors:
     allowed-origins: http://localhost:3000
   jwt:

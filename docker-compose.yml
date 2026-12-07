@@ -28,7 +28,6 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/vocablearn
       SPRING_DATASOURCE_USERNAME: vocablearn
       SPRING_DATASOURCE_PASSWORD: vocablearn
-      GROQ_API_KEY: ${GROQ_API_KEY}
       JWT_SECRET: ${JWT_SECRET:-change-this-development-secret-key-min-32-bytes-long}
     ports:
       - "8080:8080"

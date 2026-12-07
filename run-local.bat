@@ -1,8 +1,6 @@
 @echo off
 REM Starts VocabLearn backend with the "local" Spring profile active, so
-REM application-local.yaml (the gitignored file holding the Groq API key)
-REM gets merged in. Without this profile, the chatbot has no API key and
-REM every /api/chat call fails.
+REM the gitignored application-local.yaml (local overrides) gets merged in.
 cd /d "%~dp0"
 
 echo [1/2] Starting Postgres container (docker compose)...

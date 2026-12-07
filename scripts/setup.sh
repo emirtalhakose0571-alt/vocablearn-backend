@@ -5,8 +5,7 @@
 #   1) vocablearn-backend ve vocablearn-frontend repolarını GitHub'dan klonlar
 #      (yan yana klasörlere: ./vocablearn/backend, ./vocablearn/frontend)
 #   2) backend/.env dosyasını .env.example'dan oluşturur (yoksa) ve
-#      GROQ_API_KEY'i -- script'e argüman olarak ya da ortam değişkeni
-#      olarak verildiyse -- otomatik doldurur.
+#      JWT_SECRET boşsa otomatik üretir.
 #   3) Postgres container'ını ayağa kaldırır, sağlıklı olmasını bekler.
 #   4) Veritabanı boşsa VE backend/db-backup/vocablearn_backup.sql.gz elden
 #      kopyalanmışsa (bu dosya repoya dahil DEĞİLDİR -- gerçek kullanıcı
@@ -16,9 +15,7 @@
 #   5) backend + frontend image'larını build edip ayağa kaldırır.
 #
 # Kullanım:
-#   ./setup.sh                              # GROQ_API_KEY'i sonra .env'e elle gir
-#   ./setup.sh gsk_xxxxxxxxxxxxxxxxxxxx      # GROQ_API_KEY'i doğrudan ver
-#   GROQ_API_KEY=gsk_xxx ./setup.sh          # ya da ortam değişkeniyle ver
+#   ./setup.sh
 #
 # Gereksinimler: git, docker, docker compose (v2 plugin).
 
@@ -27,7 +24,6 @@ set -euo pipefail
 BACKEND_REPO="https://github.com/palavaryunusemre/vocablearn-backend.git"
 FRONTEND_REPO="https://github.com/palavaryunusemre/vocablearn-frontend.git"
 INSTALL_DIR="${VOCABLEARN_INSTALL_DIR:-$PWD/vocablearn}"
-GROQ_KEY_ARG="${1:-${GROQ_API_KEY:-}}"
 
 log() { printf '\n\033[1;34m==> %s\033[0m\n' "$1"; }
 die() { printf '\n\033[1;31mHATA: %s\033[0m\n' "$1" >&2; exit 1; }
@@ -72,19 +68,6 @@ if ! grep -q '^JWT_SECRET=.\+' .env; then
   else
     echo "JWT_SECRET=$NEW_JWT_SECRET" >> .env
   fi
-fi
-
-if [ -n "$GROQ_KEY_ARG" ]; then
-  log "GROQ_API_KEY .env dosyasına yazılıyor"
-  if grep -q '^GROQ_API_KEY=' .env; then
-    sed -i.bak "s|^GROQ_API_KEY=.*|GROQ_API_KEY=$GROQ_KEY_ARG|" .env && rm -f .env.bak
-  else
-    echo "GROQ_API_KEY=$GROQ_KEY_ARG" >> .env
-  fi
-else
-  log "UYARI: GROQ_API_KEY verilmedi. Yapay zeka sohbet asistanı çalışmayacak."
-  log "       Sonradan eklemek için: backend/.env içine GROQ_API_KEY=... yaz ve"
-  log "       'docker compose up -d --build backend' çalıştır."
 fi
 
 log "Postgres ayağa kaldırılıyor"

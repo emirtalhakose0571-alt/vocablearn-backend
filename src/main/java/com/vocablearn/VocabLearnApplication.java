@@ -1,6 +1,6 @@
 package com.vocablearn;
 
-import com.vocablearn.security.JwtProperties;
+import com.vocablearn.core.security.JwtProperties;
 import org.flywaydb.core.Flyway;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
