@@ -1,0 +1,10 @@
+package com.vocablearn.adaptive;
+
+/** Rule-based item templates (design §4.1). */
+public enum Template {
+	VOCAB_MC_MEANING, VOCAB_MC_TERM, VOCAB_CLOZE,
+	CONJ_MC_MEANING, CONJ_MC_GROUP, CONJ_MC_TERM, CONJ_CLOZE,
+	MODAL_MC_MEANING, MODAL_MC_FUNCTION, MODAL_CLOZE,
+	MATCH_TERM_MEANING, MATCH_CONJ_GROUP,
+	EXAM_QUESTION
+}

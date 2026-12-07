@@ -21,8 +21,10 @@ public class ModalCategoryQuizController {
 	private final ModalCategoryQuizService modalCategoryQuizService;
 
 	@GetMapping
-	public ExerciseDto generate(@RequestParam(defaultValue = "10") int count) {
-		return modalCategoryQuizService.generate(count);
+	public ExerciseDto generate(
+			@RequestParam(defaultValue = "10") int count,
+			@AuthenticationPrincipal AppUserPrincipal principal) {
+		return modalCategoryQuizService.generate(principal.getId(), count);
 	}
 
 	@PostMapping("/submit")

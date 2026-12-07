@@ -21,27 +21,29 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
+@Transactional
 public class ModalCategoryQuizServiceImpl implements ModalCategoryQuizService {
 
 	private final ModalEntryRepository modalEntryRepository;
 	private final ModalCategoryQuizGenerator modalCategoryQuizGenerator;
 	private final AnswerPublisher answerPublisher;
+	private final IssuedQuizSupport issuedQuizSupport;
 
 	@Override
-	public ExerciseDto generate(int questionCount) {
-		return modalCategoryQuizGenerator.generate(modalEntryRepository.findAll(), questionCount);
+	public ExerciseDto generate(Long userId, int questionCount) {
+		questionCount = IssuedQuizSupport.clampCount(questionCount);
+		return issuedQuizSupport.issue(userId, AnswerSource.MODAL_CATEGORY_QUIZ, modalCategoryQuizGenerator.generate(modalEntryRepository.findAll(), questionCount));
 	}
 
 	@Override
 	@Transactional
 	public ExerciseResultDto submit(Long userId, ExerciseSubmissionDto submission) {
-		ExerciseResultDto result = modalCategoryQuizGenerator.grade(submission);
-		Map<Long, ModalEntry> entriesById = modalEntryRepository.findAllById(CategoryQuizOutcomes.referencedIds(submission)).stream()
+		IssuedQuizSupport.Graded graded = issuedQuizSupport.grade(userId, AnswerSource.MODAL_CATEGORY_QUIZ, submission);
+		Map<Long, ModalEntry> entriesById = modalEntryRepository.findAllById(CategoryQuizOutcomes.referencedIds(graded.items())).stream()
 				.collect(Collectors.toMap(ModalEntry::getId, Function.identity()));
 		answerPublisher.publish(userId, AnswerSource.MODAL_CATEGORY_QUIZ, ExerciseType.MULTIPLE_CHOICE,
-				CategoryQuizOutcomes.build(submission, result, entriesById, entry -> new ConceptRef(
+				CategoryQuizOutcomes.build(graded.items(), entriesById, entry -> new ConceptRef(
 						ConceptKeys.modal(entry.getId()), SkillKeys.modalCategory(entry.getCategory().getId()))));
-		return result;
+		return graded.result();
 	}
 }

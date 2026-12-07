@@ -21,8 +21,10 @@ public class ConjunctionCategoryQuizController {
 	private final ConjunctionCategoryQuizService conjunctionCategoryQuizService;
 
 	@GetMapping
-	public ExerciseDto generate(@RequestParam(defaultValue = "10") int count) {
-		return conjunctionCategoryQuizService.generate(count);
+	public ExerciseDto generate(
+			@RequestParam(defaultValue = "10") int count,
+			@AuthenticationPrincipal AppUserPrincipal principal) {
+		return conjunctionCategoryQuizService.generate(principal.getId(), count);
 	}
 
 	@PostMapping("/submit")

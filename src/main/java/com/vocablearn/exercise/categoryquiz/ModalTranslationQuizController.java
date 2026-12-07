@@ -21,8 +21,10 @@ public class ModalTranslationQuizController {
 	private final ModalTranslationQuizService modalTranslationQuizService;
 
 	@GetMapping
-	public ExerciseDto generate(@RequestParam(defaultValue = "10") int count) {
-		return modalTranslationQuizService.generate(count);
+	public ExerciseDto generate(
+			@RequestParam(defaultValue = "10") int count,
+			@AuthenticationPrincipal AppUserPrincipal principal) {
+		return modalTranslationQuizService.generate(principal.getId(), count);
 	}
 
 	@PostMapping("/submit")

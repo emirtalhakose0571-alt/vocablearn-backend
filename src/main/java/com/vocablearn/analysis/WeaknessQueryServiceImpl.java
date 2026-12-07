@@ -1,6 +1,7 @@
 package com.vocablearn.analysis;
 
 import com.vocablearn.core.learning.SkillKeys;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.Comparator;
@@ -28,10 +29,20 @@ public class WeaknessQueryServiceImpl implements WeaknessQueryService {
 	private final UserConceptStateRepository conceptStateRepository;
 	private final UserConfusionRepository confusionRepository;
 	private final AnswerLogRepository answerLogRepository;
+	private final Clock clock;
+
+	@Override
+	public List<ConceptState> conceptStates(Long userId) {
+		Instant now = clock.instant();
+		return conceptStateRepository.findByUserId(userId).stream()
+				.map(r -> new ConceptState(r.getConceptKey(), r.getKind(), r.getSkillKey(), r.weaknessAt(now), r.getAttempts(),
+						r.getReps(), r.getLapses(), r.getIntervalDays(), r.getDueAt(), r.getLastSeenAt()))
+				.toList();
+	}
 
 	@Override
 	public List<SkillWeakness> topWeakSkills(Long userId, int n, int minAttempts) {
-		Instant now = Instant.now();
+		Instant now = clock.instant();
 		List<UserSkillState> rows = skillStateRepository.findByUserId(userId);
 		Set<String> leaves = leafKeys(rows.stream().map(UserSkillState::getSkillKey).toList());
 		return rows.stream()
@@ -45,7 +56,7 @@ public class WeaknessQueryServiceImpl implements WeaknessQueryService {
 
 	@Override
 	public Map<String, Double> skillWeights(Long userId, Collection<String> skillKeys) {
-		Instant now = Instant.now();
+		Instant now = clock.instant();
 		Map<String, Double> weights = new HashMap<>();
 		for (String key : skillKeys) {
 			weights.put(key, WeaknessParams.PRIOR_MEAN);
@@ -60,7 +71,7 @@ public class WeaknessQueryServiceImpl implements WeaknessQueryService {
 
 	@Override
 	public List<ConceptWeakness> weakConcepts(Long userId, String kind, String skillKeyPrefix, int n) {
-		Instant now = Instant.now();
+		Instant now = clock.instant();
 		List<UserConceptState> rows = kind != null
 				? conceptStateRepository.findByUserIdAndKind(userId, kind)
 				: conceptStateRepository.findByUserId(userId);
@@ -77,7 +88,7 @@ public class WeaknessQueryServiceImpl implements WeaknessQueryService {
 
 	@Override
 	public List<ConfusedConcept> confusedConceptsFor(Long userId, String conceptKey, int n) {
-		Instant now = Instant.now();
+		Instant now = clock.instant();
 		Map<String, double[]> byOther = new HashMap<>();
 		for (UserConfusion c : confusionRepository.findByUserIdAndExpectedKeyOrUserIdAndChosenKey(
 				userId, conceptKey, userId, conceptKey)) {

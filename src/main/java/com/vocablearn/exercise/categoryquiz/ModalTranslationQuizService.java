@@ -12,7 +12,7 @@ import com.vocablearn.exercise.dto.ExerciseSubmissionDto;
  */
 public interface ModalTranslationQuizService {
 
-	ExerciseDto generate(int questionCount);
+	ExerciseDto generate(Long userId, int questionCount);
 
 	ExerciseResultDto submit(Long userId, ExerciseSubmissionDto submission);
 }

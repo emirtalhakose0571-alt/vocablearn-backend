@@ -28,27 +28,29 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
+@Transactional
 public class ConjunctionCategoryQuizServiceImpl implements ConjunctionCategoryQuizService {
 
 	private final ConjunctionEntryRepository conjunctionEntryRepository;
 	private final CategoryQuizGenerator categoryQuizGenerator;
 	private final AnswerPublisher answerPublisher;
+	private final IssuedQuizSupport issuedQuizSupport;
 
 	@Override
-	public ExerciseDto generate(int questionCount) {
-		return categoryQuizGenerator.generate(conjunctionEntryRepository.findAll(), questionCount);
+	public ExerciseDto generate(Long userId, int questionCount) {
+		questionCount = IssuedQuizSupport.clampCount(questionCount);
+		return issuedQuizSupport.issue(userId, AnswerSource.CONJUNCTION_CATEGORY_QUIZ, categoryQuizGenerator.generate(conjunctionEntryRepository.findAll(), questionCount));
 	}
 
 	@Override
 	@Transactional
 	public ExerciseResultDto submit(Long userId, ExerciseSubmissionDto submission) {
-		ExerciseResultDto result = categoryQuizGenerator.grade(submission);
-		Map<Long, ConjunctionEntry> entriesById = conjunctionEntryRepository.findAllById(CategoryQuizOutcomes.referencedIds(submission)).stream()
+		IssuedQuizSupport.Graded graded = issuedQuizSupport.grade(userId, AnswerSource.CONJUNCTION_CATEGORY_QUIZ, submission);
+		Map<Long, ConjunctionEntry> entriesById = conjunctionEntryRepository.findAllById(CategoryQuizOutcomes.referencedIds(graded.items())).stream()
 				.collect(Collectors.toMap(ConjunctionEntry::getId, Function.identity()));
 		answerPublisher.publish(userId, AnswerSource.CONJUNCTION_CATEGORY_QUIZ, ExerciseType.MULTIPLE_CHOICE,
-				CategoryQuizOutcomes.build(submission, result, entriesById, entry -> new ConceptRef(
+				CategoryQuizOutcomes.build(graded.items(), entriesById, entry -> new ConceptRef(
 						ConceptKeys.conjunction(entry.getId()), SkillKeys.conjunctionCategory(entry.getCategory().getId()))));
-		return result;
+		return graded.result();
 	}
 }

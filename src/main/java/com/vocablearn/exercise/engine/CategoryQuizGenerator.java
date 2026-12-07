@@ -2,12 +2,9 @@ package com.vocablearn.exercise.engine;
 
 import com.vocablearn.content.conjunction.ConjunctionEntry;
 import com.vocablearn.core.learning.Learnable;
-import com.vocablearn.exercise.dto.ExerciseAnswerDto;
 import com.vocablearn.exercise.dto.ExerciseDto;
 import com.vocablearn.exercise.dto.ExerciseItemDto;
 import com.vocablearn.exercise.dto.ExerciseOptionDto;
-import com.vocablearn.exercise.dto.ExerciseResultDto;
-import com.vocablearn.exercise.dto.ExerciseSubmissionDto;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -121,8 +118,4 @@ public class CategoryQuizGenerator {
 		return candidates.subList(0, Math.min(count, candidates.size()));
 	}
 
-	public ExerciseResultDto grade(ExerciseSubmissionDto submission) {
-		List<ExerciseAnswerDto> answers = submission.answers();
-		return IdEqualityGrading.gradeAnswers(answers);
-	}
 }

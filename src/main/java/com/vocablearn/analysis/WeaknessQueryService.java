@@ -26,6 +26,13 @@ public interface WeaknessQueryService {
 			int reps, int lapses) {
 	}
 
+	record ConceptState(String conceptKey, String kind, String skillKey, double weakness, int attempts, int reps,
+			int lapses, double intervalDays, Instant dueAt, Instant lastSeenAt) {
+	}
+
+	/** Every concept row of the user, including collateral-only rows (attempts == 0). One query; weakness decayed to now. */
+	List<ConceptState> conceptStates(Long userId);
+
 	/** Leaf skills ranked by current weakness; only skills with at least {@code minAttempts} answers. */
 	List<SkillWeakness> topWeakSkills(Long userId, int n, int minAttempts);
 

@@ -1,9 +1,6 @@
 package com.vocablearn.exercise.categoryquiz;
 
-import com.vocablearn.exercise.dto.ExerciseItemResultDto;
-import com.vocablearn.exercise.dto.ExerciseResultDto;
-import com.vocablearn.exercise.dto.ExerciseSubmissionDto;
-import com.vocablearn.exercise.engine.OutcomeBuilder;
+import com.vocablearn.exercise.categoryquiz.IssuedQuizSupport.GradedItem;
 import com.vocablearn.exercise.event.ConceptRef;
 import com.vocablearn.exercise.event.ItemOutcome;
 import java.util.ArrayList;
@@ -14,72 +11,48 @@ import java.util.Set;
 import java.util.function.Function;
 
 /**
- * Outcomes for the cross-category quizzes, where item ids and option ids are
- * both entry ids (id-equality grading). The submit payload already says which
- * entry was expected and which one was picked, so the confusion pair comes
- * for free; each entry is tagged with its own category.
+ * Outcomes for the cross-category quizzes, built from the server's own
+ * record of what was asked ({@link GradedItem}), never from client ids.
+ * The expected entry and the picked one give the confusion pair; each entry
+ * is tagged with its own category.
  */
 final class CategoryQuizOutcomes {
 
 	private CategoryQuizOutcomes() {
 	}
 
-	/** Every entry id the submission mentions (expected and picked), for one batched lookup. */
-	static Set<Long> referencedIds(ExerciseSubmissionDto submission) {
+	/** Every entry id the graded items mention (expected and picked), for one batched lookup. */
+	static Set<Long> referencedIds(List<GradedItem> items) {
 		Set<Long> ids = new HashSet<>();
-		OutcomeBuilder.selectedByItemId(submission).forEach((itemId, selectedId) -> {
-			addIfNumeric(ids, itemId);
-			addIfNumeric(ids, selectedId);
-		});
+		for (GradedItem item : items) {
+			if (item.expectedEntryId() != null) {
+				ids.add(item.expectedEntryId());
+			}
+			if (item.selectedEntryId() != null) {
+				ids.add(item.selectedEntryId());
+			}
+		}
 		return ids;
 	}
 
-	static <T> List<ItemOutcome> build(
-			ExerciseSubmissionDto submission,
-			ExerciseResultDto result,
-			Map<Long, T> entriesById,
-			Function<T, ConceptRef> refFor) {
-		Map<String, String> selected = OutcomeBuilder.selectedByItemId(submission);
+	static <T> List<ItemOutcome> build(List<GradedItem> items, Map<Long, T> entriesById, Function<T, ConceptRef> refFor) {
 		List<ItemOutcome> outcomes = new ArrayList<>();
-		Set<String> seen = new HashSet<>();
-		for (ExerciseItemResultDto itemResult : result.itemResults()) {
-			if (!seen.add(itemResult.itemId())) {
-				continue; // a repeated item counts once
-			}
-			T expected = entriesById.get(parse(itemResult.itemId()));
+		for (GradedItem item : items) {
+			T expected = entriesById.get(item.expectedEntryId());
 			if (expected == null) {
 				continue;
 			}
 			ConceptRef concept = refFor.apply(expected);
-			String selectedId = selected.get(itemResult.itemId());
 			ConceptRef chosen = null;
-			if (!itemResult.correct()) {
-				T picked = entriesById.get(parse(selectedId));
+			if (!item.correct()) {
+				T picked = entriesById.get(item.selectedEntryId());
 				if (picked != null && picked != expected) {
 					chosen = refFor.apply(picked);
 				}
 			}
-			outcomes.add(new ItemOutcome(
-					concept.conceptKey(), List.of(concept.skillKey()), concept, itemResult.correct(), chosen, selectedId));
+			outcomes.add(new ItemOutcome(concept.conceptKey(), List.of(concept.skillKey()), concept, item.correct(), chosen,
+					item.selectedEntryId() == null ? null : item.selectedEntryId().toString()));
 		}
 		return outcomes;
-	}
-
-	private static void addIfNumeric(Set<Long> ids, String value) {
-		Long id = parse(value);
-		if (id != null) {
-			ids.add(id);
-		}
-	}
-
-	private static Long parse(String value) {
-		if (value == null) {
-			return null;
-		}
-		try {
-			return Long.valueOf(value);
-		} catch (NumberFormatException e) {
-			return null;
-		}
 	}
 }

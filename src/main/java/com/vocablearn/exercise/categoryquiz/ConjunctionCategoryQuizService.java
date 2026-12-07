@@ -6,7 +6,7 @@ import com.vocablearn.exercise.dto.ExerciseSubmissionDto;
 
 public interface ConjunctionCategoryQuizService {
 
-	ExerciseDto generate(int questionCount);
+	ExerciseDto generate(Long userId, int questionCount);
 
 	ExerciseResultDto submit(Long userId, ExerciseSubmissionDto submission);
 }

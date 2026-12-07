@@ -25,7 +25,7 @@ app:
     analysis:
       enabled: true
     adaptive:
-      enabled: false
+      enabled: true
   cors:
     allowed-origins: http://localhost:3000
   jwt:

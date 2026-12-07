@@ -4,12 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.vocablearn.content.conjunction.ConjunctionCategory;
 import com.vocablearn.content.conjunction.ConjunctionEntry;
-import com.vocablearn.exercise.dto.ExerciseAnswerDto;
 import com.vocablearn.exercise.dto.ExerciseDto;
 import com.vocablearn.exercise.dto.ExerciseItemDto;
 import com.vocablearn.exercise.dto.ExerciseOptionDto;
-import com.vocablearn.exercise.dto.ExerciseResultDto;
-import com.vocablearn.exercise.dto.ExerciseSubmissionDto;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -126,25 +123,4 @@ class CategoryQuizGeneratorTest {
 		assertThat(exercise.items()).isEmpty();
 	}
 
-	@Test
-	void grade_matchingItemIdAndSelection_isCorrect() {
-		ExerciseSubmissionDto submission = new ExerciseSubmissionDto(
-				List.of(new ExerciseAnswerDto("3", "3")), List.of(), List.of());
-
-		ExerciseResultDto result = generator.grade(submission);
-
-		assertThat(result.correctCount()).isEqualTo(1);
-		assertThat(result.itemResults().get(0).correct()).isTrue();
-	}
-
-	@Test
-	void grade_mismatchedSelection_isIncorrect() {
-		ExerciseSubmissionDto submission = new ExerciseSubmissionDto(
-				List.of(new ExerciseAnswerDto("3", "5")), List.of(), List.of());
-
-		ExerciseResultDto result = generator.grade(submission);
-
-		assertThat(result.correctCount()).isEqualTo(0);
-		assertThat(result.itemResults().get(0).correct()).isFalse();
-	}
 }

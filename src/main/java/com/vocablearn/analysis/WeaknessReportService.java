@@ -2,6 +2,7 @@ package com.vocablearn.analysis;
 
 import com.vocablearn.analysis.ConceptCatalog.ConceptLabel;
 import com.vocablearn.core.learning.SkillKeys;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -27,9 +28,10 @@ public class WeaknessReportService {
 	private final UserConfusionRepository confusionRepository;
 	private final SkillCatalog skillCatalog;
 	private final ConceptCatalog conceptCatalog;
+	private final Clock clock;
 
 	public List<SkillWeaknessDto> weakestSkills(Long userId, int limit, int minAttempts) {
-		Instant now = Instant.now();
+		Instant now = clock.instant();
 		List<UserSkillState> rows = skillStateRepository.findByUserId(userId);
 		Set<String> leaves = WeaknessQueryServiceImpl.leafKeys(rows.stream().map(UserSkillState::getSkillKey).toList());
 		List<UserSkillState> picked = rows.stream()
@@ -51,7 +53,7 @@ public class WeaknessReportService {
 
 	/** Every skill row of the user as a forest, roots first (vocab, conj, modal, grammar, reading, exam). */
 	public List<SkillWeaknessDto> skillTree(Long userId) {
-		Instant now = Instant.now();
+		Instant now = clock.instant();
 		List<UserSkillState> rows = skillStateRepository.findByUserId(userId);
 		Map<String, UserSkillState> byKey = new LinkedHashMap<>();
 		rows.stream().sorted(Comparator.comparing(UserSkillState::getSkillKey)).forEach(r -> byKey.put(r.getSkillKey(), r));
@@ -79,7 +81,7 @@ public class WeaknessReportService {
 	}
 
 	public List<ConceptWeaknessDto> weakConcepts(Long userId, String kind, String skillKeyPrefix, int limit) {
-		Instant now = Instant.now();
+		Instant now = clock.instant();
 		List<UserConceptState> rows = (kind != null
 				? conceptStateRepository.findByUserIdAndKind(userId, kind)
 				: conceptStateRepository.findByUserId(userId)).stream()
@@ -102,7 +104,7 @@ public class WeaknessReportService {
 	}
 
 	public List<ConfusionDto> confusions(Long userId, String kind, int limit) {
-		Instant now = Instant.now();
+		Instant now = clock.instant();
 		Map<String, PairAcc> pairs = new HashMap<>();
 		for (UserConfusion c : confusionRepository.findByUserId(userId)) {
 			if (kind != null && !kind.equals(c.getKind())) {

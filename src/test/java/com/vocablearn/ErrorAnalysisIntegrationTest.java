@@ -6,9 +6,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.vocablearn.exercise.session.ExerciseSessionRepository;
+import com.vocablearn.exercise.session.ExerciseSessionService;
+import com.vocablearn.exercise.session.IssuedItem;
 import jakarta.servlet.http.Cookie;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -30,6 +34,12 @@ class ErrorAnalysisIntegrationTest {
 	@Autowired
 	private ObjectMapper objectMapper;
 
+	@Autowired
+	private ExerciseSessionRepository sessionRepository;
+
+	@Autowired
+	private ExerciseSessionService sessionService;
+
 	private JsonNode json(String body) {
 		return objectMapper.readTree(body);
 	}
@@ -47,21 +57,38 @@ class ErrorAnalysisIntegrationTest {
 				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
 		JsonNode first = quiz.get("items").get(0);
 		String itemId = first.get("itemId").asString();
+		assertThat(itemId).isEqualTo("q1"); // opaque id: no longer the correct entry's id
+		String sessionId = quiz.get("sessionId").asString();
+		// The answer key lives only on the server.
+		IssuedItem issued = sessionService.read(sessionRepository.findById(UUID.fromString(sessionId)).orElseThrow())
+				.item(itemId);
 		String wrongOption = null;
 		for (JsonNode option : first.get("options")) {
-			if (!option.get("optionId").asString().equals(itemId)) {
+			if (!option.get("optionId").asString().equals(issued.getCorrectOptionId())) {
 				wrongOption = option.get("optionId").asString();
 				break;
 			}
 		}
 		assertThat(wrongOption).isNotNull();
+
+		// A forged option id (not offered for this item) is rejected and records nothing.
+		mockMvc.perform(post("/api/conjunctions/category-quiz/submit").cookie(auth)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(Map.of("sessionId", sessionId,
+								"answers", List.of(Map.of("itemId", itemId, "selectedOptionId", "999999"))))))
+				.andExpect(status().isBadRequest());
+
 		String submission = objectMapper.writeValueAsString(Map.of(
 				"answers", List.of(Map.of("itemId", itemId, "selectedOptionId", wrongOption)),
-				"matchAnswers", List.of(), "typingAnswers", List.of()));
+				"matchAnswers", List.of(), "typingAnswers", List.of(), "sessionId", sessionId));
 		mockMvc.perform(post("/api/conjunctions/category-quiz/submit").cookie(auth)
 						.contentType(MediaType.APPLICATION_JSON).content(submission))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.correctCount").value(0));
+		// One-shot: the same session cannot be submitted twice.
+		mockMvc.perform(post("/api/conjunctions/category-quiz/submit").cookie(auth)
+						.contentType(MediaType.APPLICATION_JSON).content(submission))
+				.andExpect(status().isBadRequest());
 
 		// 2) Past-exam grammar set: answer the first question wrong.
 		JsonNode sets = json(mockMvc.perform(get("/api/quizzes").cookie(auth))

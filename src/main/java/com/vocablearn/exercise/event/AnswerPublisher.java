@@ -2,7 +2,7 @@ package com.vocablearn.exercise.event;
 
 import com.vocablearn.core.exception.BadRequestException;
 import com.vocablearn.core.learning.ExerciseType;
-import java.time.Instant;
+import java.time.Clock;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
@@ -17,6 +17,7 @@ public class AnswerPublisher {
 	static final int MAX_OUTCOMES = 500;
 
 	private final ApplicationEventPublisher eventPublisher;
+	private final Clock clock;
 
 	public void publish(Long userId, AnswerSource source, ExerciseType type, List<ItemOutcome> outcomes) {
 		if (userId == null || outcomes.isEmpty()) {
@@ -25,6 +26,6 @@ public class AnswerPublisher {
 		if (outcomes.size() > MAX_OUTCOMES) {
 			throw new BadRequestException("Too many answers in one submission (max " + MAX_OUTCOMES + ")");
 		}
-		eventPublisher.publishEvent(new ExerciseAnsweredEvent(userId, source, type, Instant.now(), outcomes));
+		eventPublisher.publishEvent(new ExerciseAnsweredEvent(userId, source, type, clock.instant(), outcomes));
 	}
 }

@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -15,6 +16,12 @@ public class GlobalExceptionHandler {
 	@ExceptionHandler(ResourceNotFoundException.class)
 	public ResponseEntity<Object> handleNotFound(ResourceNotFoundException ex) {
 		return body(HttpStatus.NOT_FOUND, ex.getMessage());
+	}
+
+	/** Two submits of the same session raced; the loser is rolled back completely. */
+	@ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+	public ResponseEntity<Object> handleConflict(ObjectOptimisticLockingFailureException ex) {
+		return body(HttpStatus.CONFLICT, "Bu cevap zaten işleniyor, sayfayı yenileyin");
 	}
 
 	@ExceptionHandler(BadRequestException.class)

@@ -97,7 +97,7 @@ public class QuizAnswerServiceImpl implements QuizAnswerService {
 	 * blamed without touching any form concept. Other sets: a single outcome
 	 * for the question type.
 	 */
-	static List<ItemOutcome> outcomesFor(
+	public static List<ItemOutcome> outcomesFor(
 			String setKind, QuizQuestion question, String selected, boolean correct, List<String> questionSkills) {
 		String itemPrefix = "quizq:" + question.getId() + "#";
 		if (!QuizSetKind.GRAMMAR.name().equals(setKind)) {

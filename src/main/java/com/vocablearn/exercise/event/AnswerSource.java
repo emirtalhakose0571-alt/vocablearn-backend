@@ -8,5 +8,7 @@ public enum AnswerSource {
 	MODAL_CATEGORY_QUIZ,
 	MODAL_TRANSLATION_QUIZ,
 	PASSAGE_QUESTION,
-	EXAM_QUIZ
+	EXAM_QUIZ,
+	/** Aşama 3 kişisel çalışma oturumu. */
+	ADAPTIVE
 }

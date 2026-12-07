@@ -8,9 +8,9 @@ import com.vocablearn.content.conjunction.ConjunctionCategory;
 import com.vocablearn.content.conjunction.ConjunctionEntry;
 import com.vocablearn.content.conjunction.ConjunctionEntryRepository;
 import com.vocablearn.core.learning.ExerciseType;
-import com.vocablearn.exercise.dto.ExerciseAnswerDto;
+import com.vocablearn.exercise.categoryquiz.IssuedQuizSupport.Graded;
+import com.vocablearn.exercise.categoryquiz.IssuedQuizSupport.GradedItem;
 import com.vocablearn.exercise.dto.ExerciseDto;
-import com.vocablearn.exercise.dto.ExerciseItemResultDto;
 import com.vocablearn.exercise.dto.ExerciseResultDto;
 import com.vocablearn.exercise.dto.ExerciseSubmissionDto;
 import com.vocablearn.exercise.engine.CategoryQuizGenerator;
@@ -38,46 +38,37 @@ class ConjunctionCategoryQuizServiceImplTest {
 	@Mock
 	private AnswerPublisher answerPublisher;
 
+	@Mock
+	private IssuedQuizSupport issuedQuizSupport;
+
 	@InjectMocks
 	private ConjunctionCategoryQuizServiceImpl service;
 
 	@Test
-	void generate_delegatesToGeneratorWithAllEntries() {
+	void generate_issuesTheGeneratedQuizAsASession_andClampsTheCount() {
 		List<ConjunctionEntry> entries = List.of(new ConjunctionEntry());
-		ExerciseDto expected = ExerciseDto.ofItems("CATEGORY_QUIZ", List.of());
+		ExerciseDto generated = ExerciseDto.ofItems("CATEGORY_QUIZ", List.of());
+		ExerciseDto issued = generated.withSession("s-1", List.of());
 		when(conjunctionEntryRepository.findAll()).thenReturn(entries);
-		when(categoryQuizGenerator.generate(entries, 10)).thenReturn(expected);
+		when(categoryQuizGenerator.generate(entries, 30)).thenReturn(generated);
+		when(issuedQuizSupport.issue(7L, AnswerSource.CONJUNCTION_CATEGORY_QUIZ, generated)).thenReturn(issued);
 
-		ExerciseDto result = service.generate(10);
-
-		assertThat(result).isSameAs(expected);
+		assertThat(service.generate(7L, 5000)).isSameAs(issued);
 	}
 
 	@Test
-	void submit_delegatesToGenerator() {
-		ExerciseSubmissionDto submission = new ExerciseSubmissionDto(List.of(), List.of(), List.of());
-		ExerciseResultDto expected = new ExerciseResultDto(1, 1, 100, List.of());
-		when(categoryQuizGenerator.grade(submission)).thenReturn(expected);
-
-		ExerciseResultDto result = service.submit(7L, submission);
-
-		assertThat(result).isSameAs(expected);
-	}
-
-	@Test
-	void submit_wrongAnswer_tagsEachEntryWithItsOwnCategory() {
+	void submit_usesTheServerRecordOfWhatWasAsked() {
 		ConjunctionEntry despite = entry(17L, 3L);
 		ConjunctionEntry becauseOf = entry(4L, 8L);
-		ExerciseSubmissionDto submission = new ExerciseSubmissionDto(
-				List.of(new ExerciseAnswerDto("17", "4"), new ExerciseAnswerDto("999", "17")), List.of(), List.of());
-		ExerciseResultDto graded = new ExerciseResultDto(0, 2, 0, List.of(
-				new ExerciseItemResultDto("17", false, "17"), new ExerciseItemResultDto("999", false, "999")));
-		when(categoryQuizGenerator.grade(submission)).thenReturn(graded);
-		when(conjunctionEntryRepository.findAllById(Set.of(17L, 4L, 999L))).thenReturn(List.of(despite, becauseOf));
+		ExerciseSubmissionDto submission = new ExerciseSubmissionDto(List.of(), List.of(), List.of(), "s-1");
+		ExerciseResultDto result = new ExerciseResultDto(0, 1, 0, List.of());
+		when(issuedQuizSupport.grade(7L, AnswerSource.CONJUNCTION_CATEGORY_QUIZ, submission))
+				.thenReturn(new Graded(result, List.of(new GradedItem("q1", 17L, 4L, false))));
+		when(conjunctionEntryRepository.findAllById(Set.of(17L, 4L))).thenReturn(List.of(despite, becauseOf));
 
-		service.submit(7L, submission);
+		assertThat(service.submit(7L, submission)).isSameAs(result);
 
-		// The unknown item id 999 is dropped; the picked entry carries its own category.
+		// The picked entry carries its own category.
 		verify(answerPublisher).publish(7L, AnswerSource.CONJUNCTION_CATEGORY_QUIZ, ExerciseType.MULTIPLE_CHOICE, List.of(
 				new ItemOutcome("conj:17", List.of("conj.cat.3"), new ConceptRef("conj:17", "conj.cat.3"), false,
 						new ConceptRef("conj:4", "conj.cat.8"), "4")));

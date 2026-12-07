@@ -7,7 +7,7 @@ import com.vocablearn.exercise.dto.ExerciseSubmissionDto;
 /** Cross-category "which modal function does this belong to?" quiz -- see ModalCategoryQuizGenerator. */
 public interface ModalCategoryQuizService {
 
-	ExerciseDto generate(int questionCount);
+	ExerciseDto generate(Long userId, int questionCount);
 
 	ExerciseResultDto submit(Long userId, ExerciseSubmissionDto submission);
 }
