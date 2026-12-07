@@ -2,6 +2,7 @@ package com.vocablearn.exercise.conjunction;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -13,6 +14,7 @@ import com.vocablearn.content.conjunction.ConjunctionEntryRepository;
 import com.vocablearn.core.auth.AppUserRepository;
 import com.vocablearn.core.learning.ExerciseType;
 import com.vocablearn.core.learning.Learnable;
+import com.vocablearn.exercise.dto.ExerciseAnswerDto;
 import com.vocablearn.exercise.dto.ExerciseDto;
 import com.vocablearn.exercise.dto.ExerciseItemResultDto;
 import com.vocablearn.exercise.dto.ExerciseResultDto;
@@ -21,9 +23,10 @@ import com.vocablearn.exercise.engine.ExerciseGenerator;
 import com.vocablearn.exercise.engine.ExerciseGeneratorFactory;
 import com.vocablearn.exercise.engine.ExerciseGrader;
 import com.vocablearn.exercise.engine.ExerciseGraderFactory;
-import com.vocablearn.exercise.event.ExerciseAnsweredEvent;
+import com.vocablearn.exercise.event.AnswerPublisher;
+import com.vocablearn.exercise.event.AnswerSource;
+import com.vocablearn.exercise.event.ConceptRef;
 import com.vocablearn.exercise.event.ItemOutcome;
-import com.vocablearn.exercise.event.LearnableKind;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -32,7 +35,6 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.context.ApplicationEventPublisher;
 
 @ExtendWith(MockitoExtension.class)
 class ConjunctionExerciseServiceImplTest {
@@ -53,7 +55,7 @@ class ConjunctionExerciseServiceImplTest {
 	private ConjunctionExerciseAttemptRepository conjunctionExerciseAttemptRepository;
 
 	@Mock
-	private ApplicationEventPublisher eventPublisher;
+	private AnswerPublisher answerPublisher;
 
 	@Mock
 	private AppUserRepository appUserRepository;
@@ -108,13 +110,8 @@ class ConjunctionExerciseServiceImplTest {
 		assertThat(actual).isSameAs(result);
 		verify(conjunctionExerciseAttemptRepository).save(any());
 
-		ArgumentCaptor<ExerciseAnsweredEvent> eventCaptor = ArgumentCaptor.forClass(ExerciseAnsweredEvent.class);
-		verify(eventPublisher).publishEvent(eventCaptor.capture());
-		ExerciseAnsweredEvent event = eventCaptor.getValue();
-		assertThat(event.userId()).isEqualTo(7L);
-		assertThat(event.kind()).isEqualTo(LearnableKind.CONJUNCTION_ENTRY);
-		assertThat(event.exerciseType()).isEqualTo(ExerciseType.MULTIPLE_CHOICE);
-		assertThat(event.outcomes()).containsExactly(new ItemOutcome(1L, true));
+		assertThat(publishedOutcomes(ExerciseType.MULTIPLE_CHOICE)).containsExactly(new ItemOutcome(
+				"conj:1", List.of("conj.cat.5"), new ConceptRef("conj:1", "conj.cat.5"), true, null, null));
 	}
 
 	@Test
@@ -134,9 +131,8 @@ class ConjunctionExerciseServiceImplTest {
 
 		exerciseService.submit(7L, 5L, ExerciseType.FILL_BLANK, submission);
 
-		ArgumentCaptor<ExerciseAnsweredEvent> eventCaptor = ArgumentCaptor.forClass(ExerciseAnsweredEvent.class);
-		verify(eventPublisher).publishEvent(eventCaptor.capture());
-		assertThat(eventCaptor.getValue().outcomes()).containsExactly(new ItemOutcome(1L, false));
+		assertThat(publishedOutcomes(ExerciseType.FILL_BLANK)).containsExactly(new ItemOutcome(
+				"conj:1", List.of("conj.cat.5"), new ConceptRef("conj:1", "conj.cat.5"), false, null, null));
 	}
 
 	@Test
@@ -155,6 +151,38 @@ class ConjunctionExerciseServiceImplTest {
 
 		exerciseService.submit(7L, 5L, ExerciseType.MATCHING, submission);
 
-		verify(eventPublisher, never()).publishEvent(any());
+		assertThat(publishedOutcomes(ExerciseType.MATCHING)).isEmpty();
+	}
+
+	@Test
+	void submit_wrongMultipleChoice_reportsThePickedItemAsConfusion() {
+		List<ConjunctionEntry> items = List.of(entry(1L), entry(2L));
+		ExerciseSubmissionDto submission = new ExerciseSubmissionDto(
+				List.of(new ExerciseAnswerDto("1", "2")), List.of(), List.of());
+		ExerciseResultDto result = new ExerciseResultDto(
+				0, 1, 0, List.of(new ExerciseItemResultDto("1", false, "1")));
+
+		when(conjunctionEntryRepository.findByCategoryIdOrderByOrderIndexAsc(5L)).thenReturn(items);
+		when(graderFactory.get(ExerciseType.MULTIPLE_CHOICE)).thenReturn(grader);
+		when(grader.grade(List.<Learnable>copyOf(items), submission)).thenReturn(result);
+		when(conjunctionCategoryRepository.findById(5L)).thenReturn(Optional.of(categoryWithId(5L)));
+
+		exerciseService.submit(7L, 5L, ExerciseType.MULTIPLE_CHOICE, submission);
+
+		assertThat(publishedOutcomes(ExerciseType.MULTIPLE_CHOICE)).containsExactly(new ItemOutcome(
+				"conj:1", List.of("conj.cat.5"), new ConceptRef("conj:1", "conj.cat.5"), false,
+				new ConceptRef("conj:2", "conj.cat.5"), "2"));
+	}
+
+	@SuppressWarnings("unchecked")
+	private List<ItemOutcome> publishedOutcomes(ExerciseType type) {
+		ArgumentCaptor<List<ItemOutcome>> captor = ArgumentCaptor.forClass(List.class);
+		verify(answerPublisher).publish(eq(7L), eq(AnswerSource.CONJUNCTION_EXERCISE), eq(type), captor.capture());
+		return captor.getValue();
+	}
+	private static ConjunctionCategory categoryWithId(long id) {
+		ConjunctionCategory category = new ConjunctionCategory();
+		category.setId(id);
+		return category;
 	}
 }

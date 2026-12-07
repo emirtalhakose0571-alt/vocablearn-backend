@@ -5,6 +5,10 @@ import com.vocablearn.content.passage.ComprehensionQuestionRepository;
 import com.vocablearn.core.auth.AppUserRepository;
 import com.vocablearn.core.exception.BadRequestException;
 import com.vocablearn.core.exception.ResourceNotFoundException;
+import com.vocablearn.core.learning.SkillKeys;
+import com.vocablearn.exercise.event.AnswerPublisher;
+import com.vocablearn.exercise.event.AnswerSource;
+import com.vocablearn.exercise.event.ItemOutcome;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -20,10 +24,12 @@ public class QuestionServiceImpl implements QuestionService {
 	private final ComprehensionQuestionRepository comprehensionQuestionRepository;
 	private final QuestionAttemptRepository questionAttemptRepository;
 	private final AppUserRepository appUserRepository;
+	private final AnswerPublisher answerPublisher;
 
 	@Override
 	public QuestionSubmissionResultDto submit(Long userId, Long passageId, QuestionSubmissionDto submission) {
 		List<QuestionResultDto> results = new ArrayList<>();
+		List<ItemOutcome> outcomes = new ArrayList<>();
 		int correctCount = 0;
 
 		for (QuestionAnswerDto answer : submission.answers()) {
@@ -51,9 +57,21 @@ public class QuestionServiceImpl implements QuestionService {
 			attempt.setAnsweredAt(Instant.now());
 			questionAttemptRepository.save(attempt);
 
+			outcomes.add(new ItemOutcome(
+					"cq:" + question.getId(),
+					List.of(question.getQuestionType() != null
+							? SkillKeys.reading(question.getQuestionType().name())
+							: SkillKeys.READING),
+					null,
+					correct,
+					null,
+					String.valueOf(answer.selectedOptionIndex())));
+
 			results.add(new QuestionResultDto(
 					answer.questionId(), correct, answer.selectedOptionIndex(), question.getCorrectOptionIndex()));
 		}
+
+		answerPublisher.publish(userId, AnswerSource.PASSAGE_QUESTION, null, outcomes);
 
 		return new QuestionSubmissionResultDto(results, correctCount, results.size());
 	}

@@ -1,6 +1,7 @@
 [
   {
     "order": 1,
+    "kind": "GRAMMAR",
     "title": "Son 11 Yılın Çıkmış Tense - Modals - Passive - Gerund & Infinitive Soruları",
     "description": "2015-2026 yılları arasında YDS, YÖKDİL ve YDT sınavlarında çıkmış, tense/modal/passive/gerund-infinitive konularını test eden 117 soru.",
     "questions": [
@@ -1412,6 +1413,7 @@
   },
   {
     "order": 2,
+    "kind": "SENTENCE_COMPLETION",
     "title": "Son 11 Yılın Çıkmış Cümle Tamamlama Soruları",
     "description": "YDS/YÖKDİL sınavlarında son 11 yılda çıkmış cümle tamamlama sorularının tamamı. Her sorunun altında, doğru seçeneğin neden doğru olduğunu kısaca açıklayan bir “İzah” bulunur.",
     "questions": [
@@ -6190,6 +6192,7 @@
   },
   {
     "order": 3,
+    "kind": "TRANSLATION",
     "title": "Son 11 Yılın Çıkmış Çeviri Soruları",
     "description": "YDS/YÖKDİL sınavlarında son 11 yılda çıkmış İngilizce-Türkçe çeviri sorularının tamamı. Her sorunun altında, doğru çevirinin neden doğru olduğunu kısaca açıklayan bir “İzah” bulunur.",
     "questions": [
@@ -8836,6 +8839,7 @@
   },
   {
     "order": 4,
+    "kind": "IRRELEVANT_SENTENCE",
     "title": "Son 11 Yılın Çıkmış Irrelevant Sentences Soruları",
     "description": "YDS/YÖKDİL sınavlarında son 11 yılda çıkmış, paragraf bütünlüğünü bozan cümleyi bulma (irrelevant sentence) sorularının tamamı. Her sorunun altında kısa bir “İzah” bulunur.",
     "questions": [
@@ -11248,6 +11252,7 @@
   },
   {
     "order": 5,
+    "kind": "PARAGRAPH_COMPLETION",
     "title": "Son 11 Yılın Çıkmış Paragraf Tamamlama Soruları",
     "description": "YDS/YÖKDİL sınavlarında son 11 yılda çıkmış paragraf tamamlama sorularının tamamı. Her sorunun altında kısa bir “İzah” bulunur.",
     "questions": [
@@ -13504,6 +13509,7 @@
   },
   {
     "order": 6,
+    "kind": "RESTATEMENT",
     "title": "Son 11 Yılın Çıkmış Restatement Soruları",
     "description": "YDS/YÖKDİL sınavlarında son 11 yılda çıkmış restatement (anlamca en yakın cümle) sorularının tamamı. Her sorunun altında kısa bir “İzah” bulunur.",
     "questions": [

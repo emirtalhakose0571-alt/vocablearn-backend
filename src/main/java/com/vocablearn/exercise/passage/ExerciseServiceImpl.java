@@ -6,24 +6,22 @@ import com.vocablearn.content.passage.VocabularyWord;
 import com.vocablearn.content.passage.VocabularyWordRepository;
 import com.vocablearn.core.auth.AppUserRepository;
 import com.vocablearn.core.exception.ResourceNotFoundException;
+import com.vocablearn.core.learning.ConceptKeys;
 import com.vocablearn.core.learning.ExerciseType;
 import com.vocablearn.core.learning.Learnable;
+import com.vocablearn.core.learning.SkillKeys;
 import com.vocablearn.exercise.dto.ExerciseDto;
-import com.vocablearn.exercise.dto.ExerciseItemResultDto;
 import com.vocablearn.exercise.dto.ExerciseResultDto;
 import com.vocablearn.exercise.dto.ExerciseSubmissionDto;
 import com.vocablearn.exercise.engine.ExerciseGeneratorFactory;
 import com.vocablearn.exercise.engine.ExerciseGraderFactory;
-import com.vocablearn.exercise.event.ExerciseAnsweredEvent;
-import com.vocablearn.exercise.event.ItemOutcome;
-import com.vocablearn.exercise.event.LearnableKind;
+import com.vocablearn.exercise.engine.OutcomeBuilder;
+import com.vocablearn.exercise.event.AnswerPublisher;
+import com.vocablearn.exercise.event.AnswerSource;
+import com.vocablearn.exercise.event.ConceptRef;
 import java.time.Instant;
-import java.util.Collection;
 import java.util.List;
-import java.util.Set;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,7 +36,7 @@ public class ExerciseServiceImpl implements ExerciseService {
 	private final ExerciseGraderFactory graderFactory;
 	private final ExerciseAttemptRepository exerciseAttemptRepository;
 	private final AppUserRepository appUserRepository;
-	private final ApplicationEventPublisher eventPublisher;
+	private final AnswerPublisher answerPublisher;
 
 	@Override
 	@Transactional(readOnly = true)
@@ -64,25 +62,10 @@ public class ExerciseServiceImpl implements ExerciseService {
 		attempt.setAnsweredAt(Instant.now());
 		exerciseAttemptRepository.save(attempt);
 
-		publishAnswered(userId, type, words, result.itemResults());
+		answerPublisher.publish(userId, AnswerSource.PASSAGE_VOCAB, type,
+				OutcomeBuilder.build(words, type, submission, result.itemResults(), item -> new ConceptRef(ConceptKeys.vocab(item.getLearnableId()), SkillKeys.vocabPassage(passageId))));
 
 		return result;
-	}
-
-	/**
-	 * Hands the per-item outcomes to whoever listens (analysis, adaptive...).
-	 * Item ids the grader returned that don't belong to this set are dropped.
-	 */
-	private void publishAnswered(
-			Long userId, ExerciseType type, List<VocabularyWord> words, Collection<ExerciseItemResultDto> itemResults) {
-		Set<String> knownIds = words.stream().map(e -> e.getId().toString()).collect(Collectors.toSet());
-		List<ItemOutcome> outcomes = itemResults.stream()
-				.filter(r -> knownIds.contains(r.itemId()))
-				.map(r -> new ItemOutcome(Long.valueOf(r.itemId()), r.correct()))
-				.toList();
-		if (!outcomes.isEmpty()) {
-			eventPublisher.publishEvent(new ExerciseAnsweredEvent(userId, LearnableKind.VOCABULARY_WORD, type, outcomes));
-		}
 	}
 
 	private List<Learnable> asLearnables(List<VocabularyWord> words) {

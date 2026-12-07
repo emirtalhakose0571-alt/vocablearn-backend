@@ -71,4 +71,13 @@ public class QuizQuestion {
 	 */
 	@Column(columnDefinition = "TEXT")
 	private String explanation;
+
+	/**
+	 * Comma-separated skill keys this question tests (e.g.
+	 * {@code grammar.tense.past_perfect,grammar.passive} or
+	 * {@code exam.restatement}), filled by {@link QuizDataSeeder}. Used by the
+	 * analysis module and, later, by adaptive question selection.
+	 */
+	@Column(name = "skill_keys", length = 255)
+	private String skillKeys;
 }

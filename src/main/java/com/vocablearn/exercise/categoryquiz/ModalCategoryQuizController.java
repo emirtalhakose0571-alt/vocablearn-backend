@@ -1,9 +1,11 @@
 package com.vocablearn.exercise.categoryquiz;
 
+import com.vocablearn.core.security.AppUserPrincipal;
 import com.vocablearn.exercise.dto.ExerciseDto;
 import com.vocablearn.exercise.dto.ExerciseResultDto;
 import com.vocablearn.exercise.dto.ExerciseSubmissionDto;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -24,7 +26,9 @@ public class ModalCategoryQuizController {
 	}
 
 	@PostMapping("/submit")
-	public ExerciseResultDto submit(@RequestBody ExerciseSubmissionDto submission) {
-		return modalCategoryQuizService.submit(submission);
+	public ExerciseResultDto submit(
+			@RequestBody ExerciseSubmissionDto submission,
+			@AuthenticationPrincipal AppUserPrincipal principal) {
+		return modalCategoryQuizService.submit(principal.getId(), submission);
 	}
 }

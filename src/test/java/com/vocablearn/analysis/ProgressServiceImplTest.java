@@ -6,7 +6,6 @@ import static org.mockito.Mockito.when;
 import com.vocablearn.content.passage.ComprehensionQuestion;
 import com.vocablearn.content.passage.Passage;
 import com.vocablearn.content.passage.PassageRepository;
-import com.vocablearn.content.passage.VocabularyWord;
 import com.vocablearn.content.passage.VocabularyWordRepository;
 import com.vocablearn.exercise.question.QuestionAttempt;
 import com.vocablearn.exercise.question.QuestionAttemptRepository;
@@ -27,7 +26,7 @@ class ProgressServiceImplTest {
 	private VocabularyWordRepository vocabularyWordRepository;
 
 	@Mock
-	private WordMasteryRepository wordMasteryRepository;
+	private UserConceptStateRepository conceptStateRepository;
 
 	@Mock
 	private QuestionAttemptRepository questionAttemptRepository;
@@ -42,13 +41,12 @@ class ProgressServiceImplTest {
 		return passage;
 	}
 
-	private WordMastery mastery(Passage passage, int correctCount) {
-		VocabularyWord word = new VocabularyWord();
-		word.setPassage(passage);
-		WordMastery mastery = new WordMastery();
-		mastery.setVocabularyWord(word);
-		mastery.setCorrectCount(correctCount);
-		return mastery;
+	private UserConceptState mastery(Passage passage, int correctCount) {
+		UserConceptState state = new UserConceptState();
+		state.setKind("vocab");
+		state.setSkillKey("vocab.passage." + passage.getId());
+		state.setCorrectCount(correctCount);
+		return state;
 	}
 
 	private QuestionAttempt attempt(Passage passage, boolean correct) {
@@ -68,7 +66,7 @@ class ProgressServiceImplTest {
 		when(vocabularyWordRepository.countByPassageId(1L)).thenReturn(10L);
 		when(vocabularyWordRepository.countByPassageId(2L)).thenReturn(5L);
 		// mastery threshold is 3: only the first two count as mastered for passage1, the passage2 one (count=1) doesn't.
-		when(wordMasteryRepository.findByUserId(99L)).thenReturn(List.of(
+		when(conceptStateRepository.findByUserIdAndKind(99L, "vocab")).thenReturn(List.of(
 				mastery(passage1, 3), mastery(passage1, 5), mastery(passage1, 1), mastery(passage2, 1)));
 		when(questionAttemptRepository.findByUserId(99L)).thenReturn(List.of());
 
@@ -92,7 +90,7 @@ class ProgressServiceImplTest {
 		when(passageRepository.findAllByOrderByOrderIndexAsc()).thenReturn(List.of(passage1, passage2));
 		when(vocabularyWordRepository.countByPassageId(1L)).thenReturn(0L);
 		when(vocabularyWordRepository.countByPassageId(2L)).thenReturn(0L);
-		when(wordMasteryRepository.findByUserId(99L)).thenReturn(List.of());
+		when(conceptStateRepository.findByUserIdAndKind(99L, "vocab")).thenReturn(List.of());
 		when(questionAttemptRepository.findByUserId(99L)).thenReturn(List.of(
 				attempt(passage1, true), attempt(passage1, false), attempt(passage2, true)));
 
@@ -111,7 +109,7 @@ class ProgressServiceImplTest {
 		Passage passage1 = passage(1L, "Passage One");
 		when(passageRepository.findAllByOrderByOrderIndexAsc()).thenReturn(List.of(passage1));
 		when(vocabularyWordRepository.countByPassageId(1L)).thenReturn(20L);
-		when(wordMasteryRepository.findByUserId(99L)).thenReturn(List.of());
+		when(conceptStateRepository.findByUserIdAndKind(99L, "vocab")).thenReturn(List.of());
 		when(questionAttemptRepository.findByUserId(99L)).thenReturn(List.of());
 
 		ProgressDto progress = progressService.getProgress(99L);

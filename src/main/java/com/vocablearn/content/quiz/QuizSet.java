@@ -43,6 +43,10 @@ public class QuizSet {
 	@Column(name = "order_index", nullable = false, unique = true)
 	private int orderIndex;
 
+	/** What kind of exam question the set holds (see {@link QuizSetKind}); drives skill tagging. Nullable for unknown sets. */
+	@Column(length = 30)
+	private String kind;
+
 	@OneToMany(mappedBy = "quizSet", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
 	@OrderBy("orderIndex asc")
 	private List<QuizQuestion> questions = new ArrayList<>();

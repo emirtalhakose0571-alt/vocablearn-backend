@@ -1,6 +1,7 @@
 package com.vocablearn.exercise.event;
 
 import com.vocablearn.core.learning.ExerciseType;
+import java.time.Instant;
 import java.util.List;
 
 /**
@@ -10,10 +11,13 @@ import java.util.List;
  * modules that learn from answers (Aşama 2 analysis, Aşama 3 adaptive). The
  * exercise module never calls those modules directly, so either of them can
  * be added, removed or switched off without touching exercise code.
+ *
+ * @param exerciseType {@code null} for comprehension questions and past-exam quizzes
  */
 public record ExerciseAnsweredEvent(
 		Long userId,
-		LearnableKind kind,
+		AnswerSource source,
 		ExerciseType exerciseType,
+		Instant answeredAt,
 		List<ItemOutcome> outcomes) {
 }

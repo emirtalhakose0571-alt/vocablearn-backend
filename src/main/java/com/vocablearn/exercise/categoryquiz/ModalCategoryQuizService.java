@@ -9,5 +9,5 @@ public interface ModalCategoryQuizService {
 
 	ExerciseDto generate(int questionCount);
 
-	ExerciseResultDto submit(ExerciseSubmissionDto submission);
+	ExerciseResultDto submit(Long userId, ExerciseSubmissionDto submission);
 }

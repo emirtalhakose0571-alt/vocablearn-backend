@@ -40,10 +40,10 @@ Her modül kendi entity, repository, servis, controller ve DTO'larını içerir.
 
 | Paket | Aşama | İçerik | Bağımlı olabileceği |
 |---|---|---|---|
-| `core` | — | auth/JWT, kullanıcı, güvenlik, CORS, hata yönetimi, ortak `learning` tipleri (`Learnable`, `ExerciseType`) | — |
+| `core` | — | auth/JWT, kullanıcı, güvenlik, CORS, hata yönetimi, ortak `learning` tipleri (`Learnable`, `ExerciseType`, `SkillKeys`, `ConceptKeys`) | — |
 | `content` | 1 | parçalar, kelimeler, bağlaçlar, modallar, çıkmış soru setleri + JSON seed | core |
 | `exercise` | 1 | soru üretme/puanlama motoru (`engine`), içerik bazlı servisler, `event.ExerciseAnsweredEvent` | core, content |
-| `analysis` | 2 | cevap olaylarını dinler (`MasteryUpdater`), ilerleme paneli; hata analizi ve zayıflık skorları buraya | core, content, exercise.event |
+| `analysis` | 2 | cevap olaylarını dinler (`AnswerAnalyzer`): cevap kaydı, konu/kavram zayıflık puanları, karıştırılan kavram çiftleri, aralıklı tekrar alanları; ilerleme paneli ve `/api/analysis/*` | core, content, exercise.event |
 | `adaptive` | 3 | (boş) ağırlıklı seçim, aralıklı tekrar, şablonla soru türetme | core, content, analysis |
 
 **Kurallar**
@@ -55,6 +55,23 @@ Her modül kendi entity, repository, servis, controller ve DTO'larını içerir.
 - Yeni soru tipi: `exercise.engine` içine yeni `ExerciseGenerator` + `ExerciseGrader`, `ExerciseType`'a yeni değer.
 - Bir modülü tamamen çıkarmak: paketini, varsa tablolarını (yeni Flyway migration ile) ve frontend'deki
   karşılığını silin.
+
+### Hata analizi (Aşama 2) kısaca
+
+- Her cevap `ExerciseAnsweredEvent` içinde **beceri anahtarları** (`conj.cat.3`, `grammar.tense.past_perfect`,
+  `exam.restatement`...) ve varsa **kavram** (`vocab:412`, `conj:17`, `form:past_perfect`) ile gelir; yanlışta
+  kullanıcının seçtiği kavram da gönderilir. Anahtarlar `core.learning.SkillKeys` / `ConceptKeys` ile üretilir.
+- Çıkmış dilbilgisi soruları `content.quiz.GrammarFormClassifier` ile kural tabanlı etiketlenir (dış yapay zekâ yok).
+- Zayıflık puanı: zamanla ve yeni cevaplarla sönümlenen hata oranı, Beta önseli ile:
+  `weakness = (W + 1.2) / (N + 4)`; her cevapta `N = N·d + 1`, `W = W·d + yanlış`,
+  `d = γ · 2^(−gün/30)` (kavram γ=0.90, beceri γ=0.97). Hiç görülmemiş konu 0.30'dan başlar.
+  Sabitler `analysis.WeaknessParams` içinde.
+- Tablolar (`V8__error_analysis.sql`): `answer_log`, `user_skill_state`, `user_concept_state`
+  (SM-2 alanları: `ease`, `interval_days`, `due_at`), `user_confusion`. Eski `word_mastery` /
+  `conjunction_mastery` verisi taşındı, tablolar artık yazılmıyor (ileride silinecek).
+- Aşama 3 için okuma arayüzü: `analysis.WeaknessQueryService` (`topWeakSkills`, `skillWeights`,
+  `weakConcepts`, `confusedConceptsFor`, `dueItems`, `recentlySeenItemRefs`).
+- Ayrıntılı tasarım: [docs/stage2-error-analysis-design.md](docs/stage2-error-analysis-design.md).
 
 ## Docker ile Çalıştırma (önerilen)
 
@@ -173,6 +190,8 @@ başlatır. Detaylar için [scripts/setup.sh](scripts/setup.sh).
 | Bağlaçlar | `/api/conjunctions`, `/api/conjunctions/{id}/exercises/{type}`, `/api/conjunctions/category-quiz` | |
 | Modallar | `/api/modals`, `/api/modals/category-quiz`, `/api/modals/translation-quiz` | |
 | Quiz setleri | `/api/quizzes` | Bağımsız sınav setleri |
+| Çıkmış soru cevapları | `POST /api/quizzes/{id}/answers` | Sunucuda puanlar, hata analizine gönderir |
 | İlerleme | `/api/progress/me` | Kelime/soru istatistikleri |
+| Hata analizi | `/api/analysis/weaknesses`, `/skills`, `/concepts/weak`, `/confusions` | Zayıf konular, kavramlar, karıştırılan çiftler |
 
 Tüm uçların tam listesi için backend ayaktayken `/swagger-ui.html`.

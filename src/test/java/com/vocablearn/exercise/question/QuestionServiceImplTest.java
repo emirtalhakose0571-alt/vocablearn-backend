@@ -8,9 +8,13 @@ import static org.mockito.Mockito.when;
 import com.vocablearn.content.passage.ComprehensionQuestion;
 import com.vocablearn.content.passage.ComprehensionQuestionRepository;
 import com.vocablearn.content.passage.Passage;
+import com.vocablearn.content.passage.QuestionType;
 import com.vocablearn.core.auth.AppUserRepository;
 import com.vocablearn.core.exception.BadRequestException;
 import com.vocablearn.core.exception.ResourceNotFoundException;
+import com.vocablearn.exercise.event.AnswerPublisher;
+import com.vocablearn.exercise.event.AnswerSource;
+import com.vocablearn.exercise.event.ItemOutcome;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -31,6 +35,9 @@ class QuestionServiceImplTest {
 	@Mock
 	private AppUserRepository appUserRepository;
 
+	@Mock
+	private AnswerPublisher answerPublisher;
+
 	@InjectMocks
 	private QuestionServiceImpl questionService;
 
@@ -41,6 +48,7 @@ class QuestionServiceImplTest {
 		question.setId(id);
 		question.setPassage(passage);
 		question.setCorrectOptionIndex(correctOptionIndex);
+		question.setQuestionType(QuestionType.DETAIL);
 		return question;
 	}
 
@@ -63,6 +71,9 @@ class QuestionServiceImplTest {
 		verify(questionAttemptRepository).save(captor.capture());
 		assertThat(captor.getValue().isCorrect()).isTrue();
 		assertThat(captor.getValue().getSelectedOptionIndex()).isEqualTo(2);
+
+		verify(answerPublisher).publish(7L, AnswerSource.PASSAGE_QUESTION, null, List.of(
+				new ItemOutcome("cq:10", List.of("reading.detail"), null, true, null, "2")));
 	}
 
 	@Test
