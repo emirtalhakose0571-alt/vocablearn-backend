@@ -29,6 +29,11 @@ public class GlobalExceptionHandler {
 		return body(HttpStatus.BAD_REQUEST, ex.getMessage());
 	}
 
+	@ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+	public ResponseEntity<Object> handleTooLarge(org.springframework.web.multipart.MaxUploadSizeExceededException ex) {
+		return body(HttpStatus.PAYLOAD_TOO_LARGE, "Dosya çok büyük (en fazla 25 MB)");
+	}
+
 	@ExceptionHandler(BadCredentialsException.class)
 	public ResponseEntity<Object> handleBadCredentials(BadCredentialsException ex) {
 		return body(HttpStatus.UNAUTHORIZED, "Invalid email or password");

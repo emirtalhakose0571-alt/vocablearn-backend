@@ -4,6 +4,7 @@ import com.vocablearn.content.quiz.GrammarFormClassifier.FormTag;
 import com.vocablearn.content.quiz.GrammarFormClassifier;
 import com.vocablearn.content.quiz.QuizSkillTagger;
 import com.vocablearn.core.learning.ConceptKeys;
+import com.vocablearn.core.learning.ContentChangedEvent;
 import com.vocablearn.core.learning.SkillKeys;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -18,6 +19,7 @@ import java.util.TreeMap;
 import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -96,6 +98,12 @@ public class ContentIndex {
 
 	public synchronized void reload() {
 		snapshot = null;
+	}
+
+	/** Kaynak eklendi/silindi: bir sonraki istekte dizin yeniden kurulur (commit sonrası). */
+	@TransactionalEventListener(fallbackExecution = true)
+	public void onContentChanged(ContentChangedEvent event) {
+		reload();
 	}
 
 	/** Category title up to the first "(" — the broader group the quizzes ask about. */
