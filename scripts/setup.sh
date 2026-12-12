@@ -21,8 +21,8 @@
 
 set -euo pipefail
 
-BACKEND_REPO="https://github.com/palavaryunusemre/vocablearn-backend.git"
-FRONTEND_REPO="https://github.com/palavaryunusemre/vocablearn-frontend.git"
+BACKEND_REPO="https://github.com/emirtalhakose0571-alt/vocablearn-backend.git"
+FRONTEND_REPO="https://github.com/emirtalhakose0571-alt/vocablearn-frontend.git"
 INSTALL_DIR="${VOCABLEARN_INSTALL_DIR:-$PWD/vocablearn}"
 
 log() { printf '\n\033[1;34m==> %s\033[0m\n' "$1"; }
@@ -42,7 +42,7 @@ if [ -d backend/.git ]; then
   git -C backend pull --ff-only
 else
   log "backend klonlanıyor"
-  git clone "$BACKEND_REPO" backend
+  git clone -b modular "$BACKEND_REPO" backend
 fi
 
 if [ -d frontend/.git ]; then
@@ -50,7 +50,7 @@ if [ -d frontend/.git ]; then
   git -C frontend pull --ff-only
 else
   log "frontend klonlanıyor"
-  git clone "$FRONTEND_REPO" frontend
+  git clone -b modular "$FRONTEND_REPO" frontend
 fi
 
 cd backend

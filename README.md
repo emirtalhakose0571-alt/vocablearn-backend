@@ -5,7 +5,7 @@ Seviyeli okuma parçaları, bağlaç (adverbial clause) ve modal konu anlatımla
 bunlara bağlı quiz/alıştırma motoru ve ilerleme takibi sunar. Dışarıdan hazır
 bir yapay zekâ API'si kullanılmaz; kişiselleştirme kendi algoritmalarımızla yapılır.
 
-İlgili frontend: [vocablearn-frontend](https://github.com/palavaryunusemre/vocablearn-frontend)
+İlgili frontend: [vocablearn-frontend](https://github.com/emirtalhakose0571-alt/vocablearn-frontend)
 
 ---
 
@@ -75,7 +75,7 @@ Her modül kendi entity, repository, servis, controller ve DTO'larını içerir.
 
 ## Docker ile Çalıştırma (önerilen)
 
-Bu repo ile `../frontend` (yani [vocablearn-frontend](https://github.com/palavaryunusemre/vocablearn-frontend))
+Bu repo ile `../frontend` (yani [vocablearn-frontend](https://github.com/emirtalhakose0571-alt/vocablearn-frontend))
 **yan yana klasörler** olarak klonlanmış olmalı:
 
 ```
@@ -83,6 +83,16 @@ vocablearn/
 ├── backend/   ← bu repo
 └── frontend/
 ```
+
+İndirmek için (klasör adları `backend` ve `frontend` olmalı):
+
+```bash
+mkdir vocablearn && cd vocablearn
+git clone -b modular https://github.com/emirtalhakose0571-alt/vocablearn-backend.git backend
+git clone -b modular https://github.com/emirtalhakose0571-alt/vocablearn-frontend.git frontend
+```
+
+Sonra:
 
 ```bash
 cd backend
@@ -162,7 +172,7 @@ eğer elden taşıdığınız bir `db-backup/vocablearn_backup.sql.gz` varsa scr
 onu da restore eder:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/palavaryunusemre/vocablearn-backend/main/scripts/setup.sh -o setup.sh
+curl -fsSL https://raw.githubusercontent.com/emirtalhakose0571-alt/vocablearn-backend/modular/scripts/setup.sh -o setup.sh
 chmod +x setup.sh
 ./setup.sh
 ```
