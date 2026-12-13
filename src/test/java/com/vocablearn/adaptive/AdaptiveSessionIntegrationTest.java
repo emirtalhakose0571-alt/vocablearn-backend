@@ -93,6 +93,12 @@ class AdaptiveSessionIntegrationTest {
 	@Autowired
 	private MutableClock clock;
 
+	@Autowired
+	private com.vocablearn.content.passage.ComprehensionQuestionRepository comprehensionQuestionRepository;
+
+	@Autowired
+	private com.vocablearn.analysis.AnswerLogRepository answerLogRepository;
+
 	private Cookie register(String email) throws Exception {
 		Cookie auth = mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
 						.content("{\"email\":\"" + email + "\",\"displayName\":\"Çalışan\",\"password\":\"password123\"}"))
@@ -249,5 +255,51 @@ class AdaptiveSessionIntegrationTest {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.reviewedToday").value(next.get("plan").get("due").asInt()));
 		mockMvc.perform(get("/api/adaptive/summary")).andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void weakReadingSkillsBringReadingQuestionsWithTheirPassage() throws Exception {
+		Cookie auth = register("reader-adaptive@example.com");
+
+		// Miss every comprehension question of the first six passages.
+		for (long passageId = 1; passageId <= 6; passageId++) {
+			List<Map<String, Object>> wrong = new ArrayList<>();
+			for (var q : comprehensionQuestionRepository.findAll()) {
+				if (q.getPassage().getId() == passageId) {
+					wrong.add(Map.of("questionId", q.getId(), "selectedOptionIndex", q.getCorrectOptionIndex() == 0 ? 1 : 0));
+				}
+			}
+			mockMvc.perform(post("/api/passages/" + passageId + "/questions/submit").cookie(auth)
+							.contentType(MediaType.APPLICATION_JSON)
+							.content(objectMapper.writeValueAsString(Map.of("answers", wrong))))
+					.andExpect(status().isOk());
+		}
+
+		JsonNode session = createSession(auth, 15);
+		String sessionId = session.get("sessionId").asString();
+		List<JsonNode> reading = new ArrayList<>();
+		for (JsonNode item : session.get("items")) {
+			if ("READING".equals(item.get("type").asString())) {
+				reading.add(item);
+			}
+		}
+		assertThat(reading).as("weak reading skills are targeted").isNotEmpty();
+		java.util.Set<String> passages = new java.util.HashSet<>();
+		for (JsonNode item : reading) {
+			assertThat(item.get("context").asString()).isNotBlank();
+			assertThat(passages.add(item.get("contextTitle").asString())).as("one question per passage").isTrue();
+			assertThat(item.has("correctOptionId")).isFalse();
+		}
+
+		// Answer one reading item correctly: it is logged like the passage page's questions.
+		IssuedItem key = payload(sessionId).item(reading.get(0).get("itemId").asString());
+		mockMvc.perform(post("/api/adaptive/sessions/" + sessionId + "/answers").cookie(auth)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(Map.of("answers",
+								List.of(Map.of("itemId", key.getItemId(), "selectedOptionId", key.getCorrectOptionId()))))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.feedback[0].correct").value(true));
+		assertThat(answerLogRepository.findAll()).anyMatch(l -> "ADAPTIVE".equals(l.getSource())
+				&& key.getExpectedRef().equals(l.getItemRef()) && l.isCorrect());
 	}
 }

@@ -47,6 +47,8 @@ public class SecurityConfig {
 						(request, response, authException) -> response.sendError(401, "Unauthorized")))
 				.authorizeHttpRequests(auth -> auth
 						.requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/logout").permitAll()
+						// Error dispatches must not be re-authenticated, or every 4xx/5xx turns into 401.
+						.requestMatchers("/error").permitAll()
 						.requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html").permitAll()
 						.requestMatchers("/api/admin/**").hasRole("ADMIN")
 						// Passage content (text, vocabulary, exercises) requires login -- not publicly browsable.

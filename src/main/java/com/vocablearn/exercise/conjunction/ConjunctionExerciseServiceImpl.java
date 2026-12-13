@@ -14,13 +14,12 @@ import com.vocablearn.exercise.dto.ExerciseDto;
 import com.vocablearn.exercise.dto.ExerciseResultDto;
 import com.vocablearn.exercise.dto.ExerciseSubmissionDto;
 import com.vocablearn.exercise.engine.ExerciseGeneratorFactory;
-import com.vocablearn.exercise.engine.ExerciseGraderFactory;
-import com.vocablearn.exercise.engine.OutcomeBuilder;
+import com.vocablearn.exercise.engine.IssuedGameSupport;
 import com.vocablearn.exercise.event.AnswerPublisher;
 import com.vocablearn.exercise.event.AnswerSource;
 import com.vocablearn.exercise.event.ConceptRef;
 import com.vocablearn.exercise.passage.ExerciseServiceImpl;
-import java.time.Instant;
+import java.time.Clock;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -42,40 +41,47 @@ public class ConjunctionExerciseServiceImpl implements ConjunctionExerciseServic
 	private final ConjunctionEntryRepository conjunctionEntryRepository;
 	private final ConjunctionCategoryRepository conjunctionCategoryRepository;
 	private final ExerciseGeneratorFactory generatorFactory;
-	private final ExerciseGraderFactory graderFactory;
+	private final IssuedGameSupport gameSupport;
 	private final ConjunctionExerciseAttemptRepository conjunctionExerciseAttemptRepository;
 	private final AppUserRepository appUserRepository;
 	private final AnswerPublisher answerPublisher;
+	private final Clock clock;
 
 	@Override
-	@Transactional(readOnly = true)
-	public ExerciseDto generate(Long categoryId, ExerciseType type) {
-		List<ConjunctionEntry> entries = conjunctionEntryRepository.findByCategoryIdOrderByOrderIndexAsc(categoryId);
-		return generatorFactory.get(type).generate(asLearnables(entries));
+	public ExerciseDto generate(Long userId, Long categoryId, ExerciseType type) {
+		ConjunctionCategory category = conjunctionCategoryRepository.findById(categoryId)
+				.orElseThrow(() -> new ResourceNotFoundException("Conjunction category not found: " + categoryId));
+		List<ConjunctionEntry> entries = conjunctionEntryRepository.findByCategoryIdOrderByOrderIndexAsc(category.getId());
+		ExerciseDto generated = generatorFactory.get(type).generate(asLearnables(entries));
+		return gameSupport.issue(userId, purpose(type), categoryId, type, generated, entries);
 	}
 
 	@Override
 	public ExerciseResultDto submit(
 			Long userId, Long categoryId, ExerciseType type, ExerciseSubmissionDto submission) {
-		List<ConjunctionEntry> entries = conjunctionEntryRepository.findByCategoryIdOrderByOrderIndexAsc(categoryId);
-		ExerciseResultDto result = graderFactory.get(type).grade(asLearnables(entries), submission);
-
 		ConjunctionCategory category = conjunctionCategoryRepository.findById(categoryId)
 				.orElseThrow(() -> new ResourceNotFoundException("Conjunction category not found: " + categoryId));
+		List<ConjunctionEntry> entries = conjunctionEntryRepository.findByCategoryIdOrderByOrderIndexAsc(categoryId);
+		IssuedGameSupport.Submitted submitted = gameSupport.submit(userId, purpose(type), categoryId, type, submission,
+				entries, item -> new ConceptRef(ConceptKeys.conjunction(item.getLearnableId()), SkillKeys.conjunctionCategory(categoryId)));
 
-		ConjunctionExerciseAttempt attempt = new ConjunctionExerciseAttempt();
-		attempt.setUser(appUserRepository.getReferenceById(userId));
-		attempt.setCategory(category);
-		attempt.setExerciseType(type);
-		attempt.setTotalItems(result.totalCount());
-		attempt.setCorrectItems(result.correctCount());
-		attempt.setAnsweredAt(Instant.now());
-		conjunctionExerciseAttemptRepository.save(attempt);
+		if (submitted.completedNow()) {
+			ConjunctionExerciseAttempt attempt = new ConjunctionExerciseAttempt();
+			attempt.setUser(appUserRepository.getReferenceById(userId));
+			attempt.setCategory(category);
+			attempt.setExerciseType(type);
+			attempt.setTotalItems(submitted.totalItems());
+			attempt.setCorrectItems(submitted.correctItems());
+			attempt.setAnsweredAt(clock.instant());
+			conjunctionExerciseAttemptRepository.save(attempt);
+		}
 
-		answerPublisher.publish(userId, AnswerSource.CONJUNCTION_EXERCISE, type,
-				OutcomeBuilder.build(entries, type, submission, result.itemResults(), item -> new ConceptRef(ConceptKeys.conjunction(item.getLearnableId()), SkillKeys.conjunctionCategory(categoryId))));
+		answerPublisher.publish(userId, AnswerSource.CONJUNCTION_EXERCISE, type, submitted.firstOutcomes());
+		return submitted.result();
+	}
 
-		return result;
+	private static String purpose(ExerciseType type) {
+		return IssuedGameSupport.purpose("CONJ", type);
 	}
 
 	private List<Learnable> asLearnables(List<ConjunctionEntry> entries) {

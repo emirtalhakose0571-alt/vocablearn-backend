@@ -22,8 +22,9 @@ public class ExerciseController {
 	private final ExerciseService exerciseService;
 
 	@GetMapping("/{type}")
-	public ExerciseDto generate(@PathVariable Long passageId, @PathVariable ExerciseType type) {
-		return exerciseService.generate(passageId, type);
+	public ExerciseDto generate(@PathVariable Long passageId, @PathVariable ExerciseType type,
+			@AuthenticationPrincipal AppUserPrincipal principal) {
+		return exerciseService.generate(principal.getId(), passageId, type);
 	}
 
 	@PostMapping("/{type}/submit")

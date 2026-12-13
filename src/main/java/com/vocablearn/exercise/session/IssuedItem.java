@@ -27,6 +27,9 @@ public class IssuedItem {
 	private String instruction;
 	private String prompt;
 	private String hint;
+	/** Reading items: the passage the question is about (title + text). */
+	private String contextTitle;
+	private String context;
 	private String skillLabel;
 	private String correctOptionId;
 	private List<IssuedOption> options = new ArrayList<>();

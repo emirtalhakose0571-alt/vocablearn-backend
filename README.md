@@ -28,7 +28,7 @@ bir yapay zekâ API'si kullanılmaz; kişiselleştirme kendi algoritmalarımızl
 | Katman | Teknoloji |
 |---|---|
 | Framework | Spring Boot `4.1.0` (Java `17`) |
-| Veritabanı | PostgreSQL (Spring Data JPA / Hibernate), şema geçişleri Flyway (`V1`–`V7`) |
+| Veritabanı | PostgreSQL (Spring Data JPA / Hibernate), şema geçişleri Flyway (`V1`–`V10`) |
 | Kimlik doğrulama | Spring Security + JWT (`jjwt` `0.12.6`), HttpOnly çerez tabanlı stateless oturum |
 | Alıştırma motoru | Tip bazlı Generator/Grader factory deseni (`MULTIPLE_CHOICE`, `FILL_BLANK`, `MATCHING`, `TYPING`) |
 | API dokümantasyonu | springdoc-openapi (`/swagger-ui.html`) |
@@ -44,7 +44,7 @@ Her modül kendi entity, repository, servis, controller ve DTO'larını içerir.
 | `content` | 1 | parçalar, kelimeler, bağlaçlar, modallar, çıkmış soru setleri + JSON seed | core |
 | `exercise` | 1 | soru üretme/puanlama motoru (`engine`), içerik bazlı servisler, `event.ExerciseAnsweredEvent` | core, content |
 | `analysis` | 2 | cevap olaylarını dinler (`AnswerAnalyzer`): cevap kaydı, konu/kavram zayıflık puanları, karıştırılan kavram çiftleri, aralıklı tekrar alanları; ilerleme paneli ve `/api/analysis/*` | core, content, exercise.event |
-| `adaptive` | 3 | (boş) ağırlıklı seçim, aralıklı tekrar, şablonla soru türetme | core, content, analysis |
+| `adaptive` | 3 | kişisel çalışma oturumları: ağırlıklı seçim, aralıklı tekrar, şablonla soru türetme, geçmiş yanlışlardan çeldirici, zayıf okuma becerileri için parça soruları; `/api/adaptive/*` | core, content, analysis |
 
 **Kurallar**
 
@@ -72,6 +72,14 @@ Her modül kendi entity, repository, servis, controller ve DTO'larını içerir.
 - Aşama 3 için okuma arayüzü: `analysis.WeaknessQueryService` (`topWeakSkills`, `skillWeights`,
   `weakConcepts`, `confusedConceptsFor`, `dueItems`, `recentlySeenItemRefs`).
 - Ayrıntılı tasarım: [docs/stage2-error-analysis-design.md](docs/stage2-error-analysis-design.md).
+
+### Sunucu tarafı cevap anahtarı
+
+Bütün oyunlar ve testler (parça/bağlaç oyunları, kategori testleri, kişisel çalışma) sunucunun verdiği bir
+oturum (`exercise_session`) üzerinden çalışır: istemci yalnızca anlamsız kimlikler görür (`q1`, `o1`, `l1`/`r1`),
+doğru cevap sunucuda saklanır ve puanlama oradan yapılır. Gönderimde `sessionId` zorunludur. Bir öğeye verilen
+**ilk** cevap puana ve hata analizine sayılır; tekrar denemeler (yazarak öğren, "tekrar dene") yalnızca geri
+bildirim verir. (Çıkmış soru setleri bilinçli olarak istemci tarafı ipuçlarıyla çalışır.)
 
 ## Docker ile Çalıştırma (önerilen)
 

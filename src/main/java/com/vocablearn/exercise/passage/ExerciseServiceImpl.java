@@ -14,12 +14,11 @@ import com.vocablearn.exercise.dto.ExerciseDto;
 import com.vocablearn.exercise.dto.ExerciseResultDto;
 import com.vocablearn.exercise.dto.ExerciseSubmissionDto;
 import com.vocablearn.exercise.engine.ExerciseGeneratorFactory;
-import com.vocablearn.exercise.engine.ExerciseGraderFactory;
-import com.vocablearn.exercise.engine.OutcomeBuilder;
+import com.vocablearn.exercise.engine.IssuedGameSupport;
 import com.vocablearn.exercise.event.AnswerPublisher;
 import com.vocablearn.exercise.event.AnswerSource;
 import com.vocablearn.exercise.event.ConceptRef;
-import java.time.Instant;
+import java.time.Clock;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -33,39 +32,47 @@ public class ExerciseServiceImpl implements ExerciseService {
 	private final VocabularyWordRepository vocabularyWordRepository;
 	private final PassageRepository passageRepository;
 	private final ExerciseGeneratorFactory generatorFactory;
-	private final ExerciseGraderFactory graderFactory;
+	private final IssuedGameSupport gameSupport;
 	private final ExerciseAttemptRepository exerciseAttemptRepository;
 	private final AppUserRepository appUserRepository;
 	private final AnswerPublisher answerPublisher;
+	private final Clock clock;
 
+	/** Issues the game on a server-side session: the client gets opaque ids, the answer key stays here. */
 	@Override
-	@Transactional(readOnly = true)
-	public ExerciseDto generate(Long passageId, ExerciseType type) {
-		List<VocabularyWord> words = vocabularyWordRepository.findByPassageIdOrderByOrderIndexAsc(passageId);
-		return generatorFactory.get(type).generate(asLearnables(words));
+	public ExerciseDto generate(Long userId, Long passageId, ExerciseType type) {
+		Passage passage = passageRepository.findById(passageId)
+				.orElseThrow(() -> new ResourceNotFoundException("Passage not found: " + passageId));
+		List<VocabularyWord> words = vocabularyWordRepository.findByPassageIdOrderByOrderIndexAsc(passage.getId());
+		ExerciseDto generated = generatorFactory.get(type).generate(asLearnables(words));
+		return gameSupport.issue(userId, purpose(type), passageId, type, generated, words);
 	}
 
 	@Override
 	public ExerciseResultDto submit(Long userId, Long passageId, ExerciseType type, ExerciseSubmissionDto submission) {
-		List<VocabularyWord> words = vocabularyWordRepository.findByPassageIdOrderByOrderIndexAsc(passageId);
-		ExerciseResultDto result = graderFactory.get(type).grade(asLearnables(words), submission);
-
 		Passage passage = passageRepository.findById(passageId)
 				.orElseThrow(() -> new ResourceNotFoundException("Passage not found: " + passageId));
+		List<VocabularyWord> words = vocabularyWordRepository.findByPassageIdOrderByOrderIndexAsc(passageId);
+		IssuedGameSupport.Submitted submitted = gameSupport.submit(userId, purpose(type), passageId, type, submission,
+				words, item -> new ConceptRef(ConceptKeys.vocab(item.getLearnableId()), SkillKeys.vocabPassage(passageId)));
 
-		ExerciseAttempt attempt = new ExerciseAttempt();
-		attempt.setUser(appUserRepository.getReferenceById(userId));
-		attempt.setPassage(passage);
-		attempt.setExerciseType(type);
-		attempt.setTotalItems(result.totalCount());
-		attempt.setCorrectItems(result.correctCount());
-		attempt.setAnsweredAt(Instant.now());
-		exerciseAttemptRepository.save(attempt);
+		if (submitted.completedNow()) {
+			ExerciseAttempt attempt = new ExerciseAttempt();
+			attempt.setUser(appUserRepository.getReferenceById(userId));
+			attempt.setPassage(passage);
+			attempt.setExerciseType(type);
+			attempt.setTotalItems(submitted.totalItems());
+			attempt.setCorrectItems(submitted.correctItems());
+			attempt.setAnsweredAt(clock.instant());
+			exerciseAttemptRepository.save(attempt);
+		}
 
-		answerPublisher.publish(userId, AnswerSource.PASSAGE_VOCAB, type,
-				OutcomeBuilder.build(words, type, submission, result.itemResults(), item -> new ConceptRef(ConceptKeys.vocab(item.getLearnableId()), SkillKeys.vocabPassage(passageId))));
+		answerPublisher.publish(userId, AnswerSource.PASSAGE_VOCAB, type, submitted.firstOutcomes());
+		return submitted.result();
+	}
 
-		return result;
+	private static String purpose(ExerciseType type) {
+		return IssuedGameSupport.purpose("PASSAGE", type);
 	}
 
 	private List<Learnable> asLearnables(List<VocabularyWord> words) {

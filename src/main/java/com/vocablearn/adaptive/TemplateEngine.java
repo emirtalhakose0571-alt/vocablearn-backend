@@ -3,6 +3,7 @@ package com.vocablearn.adaptive;
 import com.vocablearn.adaptive.BlankMaker.Cloze;
 import com.vocablearn.adaptive.ContentIndex.ConceptItem;
 import com.vocablearn.adaptive.ContentIndex.ExamItem;
+import com.vocablearn.adaptive.ContentIndex.ReadingItem;
 import com.vocablearn.adaptive.ContentIndex.Snapshot;
 import com.vocablearn.adaptive.DistractorSelector.Candidate;
 import com.vocablearn.adaptive.DistractorSelector.Side;
@@ -31,6 +32,7 @@ public final class TemplateEngine {
 	static final String CLOZE_INSTRUCTION = "Boşluğa uygun seçeneği işaretleyin.";
 	static final String CLOZE_BASE_FORM = " (Seçenekler kelimenin yalın halidir.)";
 	static final String MATCH_INSTRUCTION = "Soldaki ifadeleri sağdaki karşılıklarıyla eşleştirin.";
+	static final String READING_INSTRUCTION = "Parçayı okuyun ve soruyu cevaplayın.";
 	static final String EXAM_INSTRUCTION = "Çıkmış soru — doğru seçeneği işaretleyin.";
 
 	private static final String[] LETTERS = {"A", "B", "C", "D", "E"};
@@ -233,6 +235,28 @@ public final class TemplateEngine {
 		item.setExplanationTerm(correct >= 0 ? q.options().get(correct) : null);
 		item.setExplanationMeaning(q.translation());
 		item.setExplanationNote(q.explanation());
+		return item;
+	}
+
+	/** A reading-comprehension question, shown with its passage; options lettered A–E like the exam items. */
+	public static IssuedItem renderReading(PlannedUnit unit, ReadingItem r, String itemId) {
+		IssuedItem item = new IssuedItem();
+		item.setItemId(itemId);
+		item.setType("READING");
+		item.setTemplate(Template.READING_QUESTION.name());
+		item.setReason(unit.reason().name());
+		item.setExpectedRef(r.itemRef());
+		item.setSkillKey(r.skillKey());
+		item.setInstruction(READING_INSTRUCTION);
+		item.setPrompt(r.question());
+		item.setContextTitle(r.passageTitle());
+		item.setContext(r.passageText());
+		int count = Math.min(r.options().size(), LETTERS.length);
+		for (int i = 0; i < count; i++) {
+			item.getOptions().add(new IssuedOption(LETTERS[i], r.options().get(i), null, null));
+		}
+		item.setCorrectOptionId(LETTERS[r.correctIndex()]);
+		item.setExplanationTerm(r.options().get(r.correctIndex()));
 		return item;
 	}
 

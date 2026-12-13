@@ -88,7 +88,12 @@ record ExamItem(long id, String setKind, List<String> skillKeys, Set<String> for
   `examBySkill` (each key in `skill_keys`), `examBySetKind`, `examByForm`, `examByModalWord`, `allOfKind(kind)`.
 - `corpus`: `List<String>` of sentences for generated cloze items (§4.3): all `PassageSentence.englishText` +
   `promptText` of TRANSLATION and RESTATEMENT questions; kept only if `40 ≤ length ≤ 260` and not containing `----`.
-- `supportedSkills()` = keys of `conceptsBySkill` ∪ keys of `examBySkill`. `reading.*` skills have no generator and are ignored.
+- `supportedSkills()` = keys of `conceptsBySkill` ∪ keys of `examBySkill` ∪ keys of `readingBySkill`.
+- v0.1 addition: `readingById` / `readingBySkill` hold the passages' comprehension questions (`ReadingItem`, with the
+  passage text). A weak `reading.*` skill draws them in the weak bucket, and the exam bucket has a `READING` arm
+  weighted by the mean reading weakness. At most one question per passage and `AdaptiveParams.maxReading(size)`
+  (20 %, min 1) per session. Rendered as type `READING` (template `READING_QUESTION`, options A–E, passage in
+  `context`); graded like exam items, logged with the passage page's item ref `cq:<id>`.
 
 ## 2. API
 
@@ -573,5 +578,5 @@ Spring tests (`@SpringBootTest @ActiveProfiles("test")`, real seed data):
 | 6 | Frontend page + components + registry line | 450 |
 | 7 | Tests of §10 | (not counted) |
 
-Non-goals for this stage: free-text typing items, interval fuzzing in `UserConceptState.schedule`, reading-comprehension
-items in sessions, dropping the old mastery tables, migrating the per-passage games to issued sessions.
+Non-goals for this stage: free-text typing items, interval fuzzing in `UserConceptState.schedule`, dropping the old
+mastery tables. (Reading-comprehension items and issued sessions for the per-passage games were added in v0.1.)

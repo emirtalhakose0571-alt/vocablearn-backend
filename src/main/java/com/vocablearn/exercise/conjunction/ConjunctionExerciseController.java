@@ -22,8 +22,9 @@ public class ConjunctionExerciseController {
 	private final ConjunctionExerciseService conjunctionExerciseService;
 
 	@GetMapping("/{type}")
-	public ExerciseDto generate(@PathVariable Long categoryId, @PathVariable ExerciseType type) {
-		return conjunctionExerciseService.generate(categoryId, type);
+	public ExerciseDto generate(@PathVariable Long categoryId, @PathVariable ExerciseType type,
+			@AuthenticationPrincipal AppUserPrincipal principal) {
+		return conjunctionExerciseService.generate(principal.getId(), categoryId, type);
 	}
 
 	@PostMapping("/{type}/submit")

@@ -1,5 +1,6 @@
 package com.vocablearn.adaptive;
 
+import com.vocablearn.content.passage.ComprehensionQuestion;
 import com.vocablearn.content.quiz.GrammarFormClassifier.FormTag;
 import com.vocablearn.content.quiz.GrammarFormClassifier;
 import com.vocablearn.content.quiz.QuizSkillTagger;
@@ -11,6 +12,7 @@ import jakarta.persistence.PersistenceContext;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -42,6 +44,16 @@ public class ContentIndex {
 			String prompt, List<String> options, String correctOption, String explanation, String translation) {
 	}
 
+	/** One reading-comprehension question, with the text of its passage. */
+	public record ReadingItem(long id, long passageId, String passageTitle, String skillKey, String question,
+			List<String> options, int correctIndex, String passageText) {
+
+		/** Same item ref the passage page's question submit logs ({@code cq:<id>}). */
+		public String itemRef() {
+			return "cq:" + id;
+		}
+	}
+
 	public record Snapshot(
 			Map<String, ConceptItem> byConceptKey,
 			Map<String, List<ConceptItem>> conceptsBySkill,
@@ -51,7 +63,18 @@ public class ContentIndex {
 			Map<String, List<ExamItem>> examBySetKind,
 			Map<String, List<ExamItem>> examByForm,
 			Map<String, List<ExamItem>> examByModalWord,
-			List<String> corpus) {
+			List<String> corpus,
+			Map<Long, ReadingItem> readingById,
+			Map<String, List<ReadingItem>> readingBySkill) {
+
+		/** Without reading questions (tests, older callers). */
+		public Snapshot(Map<String, ConceptItem> byConceptKey, Map<String, List<ConceptItem>> conceptsBySkill,
+				Map<String, List<ConceptItem>> byKind, Map<Long, ExamItem> examById,
+				Map<String, List<ExamItem>> examBySkill, Map<String, List<ExamItem>> examBySetKind,
+				Map<String, List<ExamItem>> examByForm, Map<String, List<ExamItem>> examByModalWord, List<String> corpus) {
+			this(byConceptKey, conceptsBySkill, byKind, examById, examBySkill, examBySetKind, examByForm, examByModalWord,
+					corpus, Map.of(), Map.of());
+		}
 
 		public List<ConceptItem> ofKind(String kind) {
 			return byKind.getOrDefault(kind, List.of());
@@ -60,6 +83,7 @@ public class ContentIndex {
 		public Set<String> supportedSkills() {
 			Set<String> s = new LinkedHashSet<>(conceptsBySkill.keySet());
 			s.addAll(examBySkill.keySet());
+			s.addAll(readingBySkill.keySet());
 			return s;
 		}
 
@@ -197,9 +221,49 @@ public class ContentIndex {
 			addCorpus(corpus, (String) r[1]);
 		}
 
+		Map<Long, ReadingItem> readingById = new TreeMap<>();
+		Map<String, List<ReadingItem>> readingBySkill = new TreeMap<>();
+		loadReading(readingById, readingBySkill);
+
 		return new Snapshot(Collections.unmodifiableMap(byKey), freeze(bySkill), freeze(byKind),
 				Collections.unmodifiableMap(examById), freeze(examBySkill), freeze(examBySet), freeze(examByForm),
-				freeze(examByWord), List.copyOf(corpus));
+				freeze(examByWord), List.copyOf(corpus), Collections.unmodifiableMap(readingById), freeze(readingBySkill));
+	}
+
+	/** Comprehension questions with 2+ options, each carrying its passage's text (paragraphs separated by a blank line). */
+	private void loadReading(Map<Long, ReadingItem> byId, Map<String, List<ReadingItem>> bySkill) {
+		Map<Long, StringBuilder> texts = new HashMap<>();
+		Map<Long, String> titles = new HashMap<>();
+		long lastParagraph = -1;
+		for (Object[] r : rows("select p.id, p.title, para.id, s.englishText from PassageSentence s join s.paragraph para "
+				+ "join para.passage p order by p.id, para.orderIndex, para.id, s.orderIndex, s.id")) {
+			long passageId = (Long) r[0];
+			long paragraphId = (Long) r[2];
+			titles.put(passageId, (String) r[1]);
+			StringBuilder text = texts.computeIfAbsent(passageId, k -> new StringBuilder());
+			if (text.length() > 0) {
+				text.append(paragraphId != lastParagraph ? "\n\n" : " ");
+			}
+			text.append(((String) r[3]).trim());
+			lastParagraph = paragraphId;
+		}
+		List<ComprehensionQuestion> questions = entityManager.createQuery(
+				"select distinct q from ComprehensionQuestion q join fetch q.passage left join fetch q.options order by q.id",
+				ComprehensionQuestion.class).getResultList();
+		for (ComprehensionQuestion q : questions) {
+			long passageId = q.getPassage().getId();
+			List<String> options = List.copyOf(q.getOptions());
+			StringBuilder text = texts.get(passageId);
+			if (options.size() < 2 || q.getCorrectOptionIndex() < 0 || q.getCorrectOptionIndex() >= options.size()
+					|| text == null || q.getQuestionText() == null) {
+				continue;
+			}
+			String skill = q.getQuestionType() != null ? SkillKeys.reading(q.getQuestionType().name()) : SkillKeys.READING;
+			ReadingItem item = new ReadingItem(q.getId(), passageId, titles.get(passageId), skill, q.getQuestionText(),
+					options, q.getCorrectOptionIndex(), text.toString());
+			byId.put(item.id(), item);
+			bySkill.computeIfAbsent(skill, k -> new ArrayList<>()).add(item);
+		}
 	}
 
 	private static void addCorpus(List<String> corpus, String sentence) {

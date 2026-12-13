@@ -38,6 +38,9 @@ class QuestionServiceImplTest {
 	@Mock
 	private AnswerPublisher answerPublisher;
 
+	@Mock
+	private java.time.Clock clock;
+
 	@InjectMocks
 	private QuestionServiceImpl questionService;
 
@@ -49,6 +52,7 @@ class QuestionServiceImplTest {
 		question.setPassage(passage);
 		question.setCorrectOptionIndex(correctOptionIndex);
 		question.setQuestionType(QuestionType.DETAIL);
+		question.setOptions(new java.util.ArrayList<>(java.util.List.of("A", "B", "C", "D")));
 		return question;
 	}
 

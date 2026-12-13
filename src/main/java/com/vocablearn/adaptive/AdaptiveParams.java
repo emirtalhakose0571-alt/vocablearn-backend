@@ -20,6 +20,12 @@ public final class AdaptiveParams {
 	/** Share of the weak-skill draw that is uniform exploration. */
 	public static final double ETA = 0.10;
 	public static final int MAX_PER_SKILL = 3;
+	/** Reading questions come with a whole passage: at most this share of a session (at least one). */
+	public static final double MAX_READING_SHARE = 0.20;
+
+	public static int maxReading(int size) {
+		return Math.max(1, (int) Math.round(MAX_READING_SHARE * size));
+	}
 
 	public static final int WEAK_SKILL_POOL = 12;
 	public static final int WEAK_MIN_ATTEMPTS = 3;

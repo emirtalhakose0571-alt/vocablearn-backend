@@ -2,6 +2,7 @@ package com.vocablearn.adaptive;
 
 import com.vocablearn.adaptive.ContentIndex.ConceptItem;
 import com.vocablearn.adaptive.ContentIndex.ExamItem;
+import com.vocablearn.adaptive.ContentIndex.ReadingItem;
 import com.vocablearn.adaptive.ContentIndex.Snapshot;
 import com.vocablearn.adaptive.PlannedUnit.Reason;
 import com.vocablearn.analysis.WeaknessQueryService.ConceptState;
@@ -45,6 +46,8 @@ public final class SessionPlanner {
 	public record Plan(int due, int weak, int fresh, int exam, List<String> focusSkills) {
 	}
 
+	private static final String READING_ARM = "READING";
+
 	private static final List<String> SET_KINDS = List.of(
 			"GRAMMAR", "SENTENCE_COMPLETION", "TRANSLATION", "IRRELEVANT_SENTENCE", "PARAGRAPH_COMPLETION", "RESTATEMENT");
 
@@ -55,6 +58,9 @@ public final class SessionPlanner {
 	private final Set<String> usedConcepts = new HashSet<>();
 	private final Set<String> usedTerms = new HashSet<>();
 	private final Set<Long> usedQuestions = new HashSet<>();
+	private final Set<Long> usedReading = new HashSet<>();
+	/** At most one reading question per passage in a session: the passage text is long. */
+	private final Set<Long> usedPassages = new HashSet<>();
 	private final Map<String, Integer> perSkill = new HashMap<>();
 	private final List<String> focusSkills = new ArrayList<>();
 	private int accepted;
@@ -207,6 +213,14 @@ public final class SessionPlanner {
 			}
 			return null;
 		}
+		List<ReadingItem> reading = readingPool(in.index().readingBySkill().getOrDefault(skillKey, List.of()));
+		while (!reading.isEmpty()) {
+			ReadingItem r = reading.remove(rng.nextInt(reading.size()));
+			PlannedUnit unit = PlannedUnit.reading(Reason.WEAK, r.id(), skillKey);
+			if (tryAccept(unit)) {
+				return unit;
+			}
+		}
 		List<ExamItem> exams = examPool(in.index().examBySkill().getOrDefault(skillKey, List.of()));
 		while (!exams.isEmpty()) {
 			ExamItem q = exams.remove(rng.nextInt(exams.size()));
@@ -321,8 +335,19 @@ public final class SessionPlanner {
 				arms.add(kind);
 			}
 		}
+		if (!in.index().readingById().isEmpty()) {
+			arms.add(READING_ARM);
+		}
 		while (got < quota && !arms.isEmpty()) {
 			String arm = WeightedSampler.pickOne(arms, a -> AdaptiveParams.weight(armWeakness(a)), rng);
+			if (READING_ARM.equals(arm)) {
+				if (readingExamUnit()) {
+					got++;
+				} else {
+					arms.remove(arm);
+				}
+				continue;
+			}
 			List<ExamItem> pool = examPool(in.index().examBySetKind().get(arm));
 			boolean ok = false;
 			while (!pool.isEmpty() && !ok) {
@@ -341,7 +366,25 @@ public final class SessionPlanner {
 		return got;
 	}
 
+	/** A reading question for the exam share, drawn by the weakness of its question type. */
+	private boolean readingExamUnit() {
+		List<ReadingItem> pool = readingPool(new ArrayList<>(in.index().readingById().values()));
+		while (!pool.isEmpty()) {
+			ReadingItem r = WeightedSampler.pickOne(pool,
+					x -> AdaptiveParams.weight(in.skillWeights().getOrDefault(x.skillKey(), AdaptiveParams.PRIOR)), rng);
+			pool.remove(r);
+			if (tryAccept(PlannedUnit.reading(Reason.EXAM, r.id(), r.skillKey()))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	private double armWeakness(String setKind) {
+		if (READING_ARM.equals(setKind)) {
+			List<String> readingKeys = new ArrayList<>(in.index().readingBySkill().keySet());
+			return meanWeight(readingKeys);
+		}
 		if (!"GRAMMAR".equals(setKind)) {
 			return in.skillWeights().getOrDefault(SkillKeys.exam(setKind), AdaptiveParams.PRIOR);
 		}
@@ -376,6 +419,21 @@ public final class SessionPlanner {
 		return fresh.isEmpty() ? unused : fresh;
 	}
 
+	/** Unused reading questions of passages not used yet, not seen in the last 30 days; else any such one. */
+	private List<ReadingItem> readingPool(List<ReadingItem> all) {
+		List<ReadingItem> fresh = new ArrayList<>();
+		List<ReadingItem> unused = new ArrayList<>();
+		for (ReadingItem r : all) {
+			if (!usedReading.contains(r.id()) && !usedPassages.contains(r.passageId())) {
+				unused.add(r);
+				if (!in.seenThisMonth().contains(r.itemRef())) {
+					fresh.add(r);
+				}
+			}
+		}
+		return fresh.isEmpty() ? unused : fresh;
+	}
+
 	private static boolean seenExam(long questionId, Set<String> refs) {
 		String prefix = "quizq:" + questionId + "#";
 		for (String r : refs) {
@@ -400,7 +458,13 @@ public final class SessionPlanner {
 		if (accepted >= in.size()) {
 			return false;
 		}
-		if (unit.isExam()) {
+		if (unit.isReading()) {
+			ReadingItem r = in.index().readingById().get(unit.readingQuestionId());
+			if (r == null || usedReading.contains(r.id()) || usedPassages.contains(r.passageId())
+					|| usedReading.size() >= AdaptiveParams.maxReading(in.size())) {
+				return false;
+			}
+		} else if (unit.isExam()) {
 			if (usedQuestions.contains(unit.quizQuestionId())) {
 				return false;
 			}
@@ -413,7 +477,10 @@ public final class SessionPlanner {
 		if (!accept.test(unit)) {
 			return false;
 		}
-		if (unit.isExam()) {
+		if (unit.isReading()) {
+			usedReading.add(unit.readingQuestionId());
+			usedPassages.add(in.index().readingById().get(unit.readingQuestionId()).passageId());
+		} else if (unit.isExam()) {
 			usedQuestions.add(unit.quizQuestionId());
 		} else {
 			ConceptItem c = in.index().byConceptKey().get(unit.conceptKey());

@@ -106,10 +106,13 @@ public class AdaptiveSessionServiceImpl implements AdaptiveSessionService {
 		List<IssuedItem> items = new ArrayList<>();
 		SessionPlanner.Plan plan = new SessionPlanner(input, new Random(seed), unit -> {
 			Random itemRng = new Random(seed * 31 + units.size() + 1);
-			Optional<IssuedItem> item = unit.isExam()
-					? Optional.ofNullable(index.examById().get(unit.quizQuestionId()))
-							.map(q -> TemplateEngine.renderExam(unit, q, "tmp"))
-					: TemplateEngine.renderConcept(unit, index, user, "tmp", itemRng);
+			Optional<IssuedItem> item = unit.isReading()
+					? Optional.ofNullable(index.readingById().get(unit.readingQuestionId()))
+							.map(r -> TemplateEngine.renderReading(unit, r, "tmp"))
+					: unit.isExam()
+							? Optional.ofNullable(index.examById().get(unit.quizQuestionId()))
+									.map(q -> TemplateEngine.renderExam(unit, q, "tmp"))
+							: TemplateEngine.renderConcept(unit, index, user, "tmp", itemRng);
 			item.ifPresent(i -> {
 				units.add(unit);
 				items.add(i);
@@ -217,6 +220,10 @@ public class AdaptiveSessionServiceImpl implements AdaptiveSessionService {
 				correctUnits += ok ? 1 : 0;
 				if ("EXAM".equals(item.getType())) {
 					examOutcomes.addAll(examOutcomes(item, selected, ok, index));
+				} else if ("READING".equals(item.getType())) {
+					// same item ref and skill as the passage page's questions, so both feed one history
+					examOutcomes.add(new ItemOutcome(item.getExpectedRef(), List.of(item.getSkillKey()), null, ok, null,
+							selected));
 				} else if (item.getConceptKey() != null) {
 					IssuedOption picked = item.option(selected);
 					ConceptRef chosenRef = !ok && picked != null && picked.getConceptKey() != null
@@ -448,7 +455,8 @@ public class AdaptiveSessionServiceImpl implements AdaptiveSessionService {
 			options = item.getOptions().stream().map(o -> new OptionDto(o.getOptionId(), o.getText())).toList();
 		}
 		return new AdaptiveItemDto(item.getItemId(), item.getType(), item.getTemplate(), item.getReason(),
-				item.getSkillLabel(), item.getInstruction(), item.getPrompt(), item.getHint(), options, left, right,
+				item.getSkillLabel(), item.getInstruction(), item.getPrompt(), item.getHint(), item.getContextTitle(),
+				item.getContext(), options, left, right,
 				item.unitCount(), answered, answered ? feedbackFor(item, index) : null);
 	}
 
